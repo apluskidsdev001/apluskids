@@ -1,0 +1,271 @@
+{
+  "prepared_at_sri_lanka": "2026-11-20T11:18:11.440535+05:30",
+  "status": "VPS child/profile preservation, competition cleanup and private application checks verified; DNS and public HTTPS pending",
+  "domain": "aplustv.lk",
+  "target_os": "Ubuntu",
+  "snapshot": {
+    "snapshot_utc": "2026-11-20T09:23:14.531325+00:00",
+    "snapshot_sri_lanka": "2026-11-20T14:53:14.531325+05:30",
+    "domain": "aplustv.lk",
+    "postgresql": "18.6",
+    "flyway_version": "60",
+    "tables": 63,
+    "total_rows": 724297,
+    "media": {
+      "kids-champ": {
+        "files": 0,
+        "bytes": 0
+      },
+      "advertisements": {
+        "files": 6,
+        "bytes": 13378058
+      },
+      "special-events": {
+        "files": 0,
+        "bytes": 0
+      },
+      "site-media": {
+        "files": 0,
+        "bytes": 0
+      }
+    },
+    "verified_media_references": 5,
+    "archive_paths_to_relocate": 0,
+    "source_database_modified": false,
+    "preexisting_missing_media": 0,
+    "production_jwt_generated": true,
+    "whatsapp_encryption_key_retained_for_existing_ciphertext": false,
+    "data_policy": "all-child-profiles-without-old-kids-champ-history",
+    "omitted_history_tables": [
+      "kids_champ_submissions",
+      "kids_champ_batches",
+      "kids_champ_calendar_tasks",
+      "kids_champ_audit_log",
+      "kids_champ_message_campaigns",
+      "kids_champ_message_recipients",
+      "kids_champ_message_delivery_events"
+    ],
+    "background_workers_enabled": false
+  },
+  "isolated_restore": {
+    "source_database_accessed": false,
+    "port": 55444,
+    "database": "final_restored",
+    "restore_and_all_table_row_hashes": "passed",
+    "restored_media_files_verified": 6,
+    "schema_flyway_and_application_tests": "passed",
+    "ubuntu_zip_paths_verified": 0,
+    "unrelated_database_rows_unchanged": "passed",
+    "status": "passed",
+    "temporary_cluster_stopped": true
+  },
+  "backend": {
+    "java": 21,
+    "production_jar_build": "passed",
+    "selected_tests_passed": 31,
+    "tests_failed": 0,
+    "live_database_used_for_tests": false
+  },
+  "frontend": {
+    "node": "22.23.5",
+    "production_standalone_build": "passed",
+    "typescript": "passed",
+    "eslint_errors": 0,
+    "eslint_warnings": 9,
+    "regression_tests_passed": 21,
+    "linux_dependency_resolution_dry_run": "passed",
+    "roboto_dependency_restored": "5.3.0",
+    "existing_locked_package_versions_upgraded": false
+  },
+  "native_http_smoke": {
+    "live_database_accessed": false,
+    "provider_messages_sent": false,
+    "stored_whatsapp_credentials_decrypted": 0,
+    "public_page_and_api_routes": "6 passed through the production proxy configuration",
+    "synthetic_account_login_refresh_and_secure_cookie": "passed",
+    "status": "passed",
+    "temporary_services_stopped": true
+  },
+  "configuration": {
+    "docker_compose_cli": "5.8.0",
+    "compose_model": "validated",
+    "caddy": "2.11.9",
+    "caddyfile": "validated with native binary",
+    "all_shell_scripts": "bash syntax passed",
+    "python_release_tools": "syntax passed",
+    "runtime_secret_literals_found_in_source": 0,
+    "application_and_database_host_ports_exposed": false,
+    "public_https_implementation": "Caddy automatic certificate issuance and renewal",
+    "container_image_tags": "all six verified available"
+  },
+  "dns_observation": {
+    "observed_on": "2026-11-20",
+    "nameservers": [
+      "pns101.cloudns.net",
+      "pns102.cloudns.net",
+      "pns103.cloudns.net",
+      "pns104.cloudns.net"
+    ],
+    "apex_ipv4_address_returned": false,
+    "apex_ipv6_address_returned": false,
+    "resolver": "1.1.1.1",
+    "authoritative_email_records": [
+      {"name": "aplustv.lk", "type": "MX", "value": "mail.mymailportal.lk", "priority": 0},
+      {"name": "aplustv.lk", "type": "TXT", "value": "v=spf1 mx ~all"},
+      {"name": "mail.aplustv.lk", "type": "CNAME", "value": "mail.mymailportal.lk"}
+    ],
+    "complete_zone_inventory_obtained": false,
+    "registry_resource_record_form": "User screenshot warns that continuing deletes existing nameserver records; changing DNS hosts requires preserving the complete current zone",
+    "dns_changes_performed": false
+  },
+  "providers": {
+    "smtp_settings_present": true,
+    "smtp_delivery_tested": false,
+    "whatsapp_credentials_configured": false,
+    "saved_encrypted_whatsapp_settings_rows": 0,
+    "provider_messages_sent": false
+  },
+  "remaining": [
+    "Configure/verify authoritative DNS, public HTTPS, certificate issuance and browser login.",
+    "After browser verification and stopping the former installation, enable background workers for cutover.",
+    "Configure WhatsApp credentials if needed and verify SMTP/provider delivery with chosen test recipients.",
+    "Preserve the complete pre-change backup and original local database."
+  ],
+  "private_archive_handling": "Contains personal database data and secrets. Transfer over SSH/SFTP into a restricted directory.",
+  "documentation": "docs/OVH_UPLOAD.md",
+  "updated_at_sri_lanka": "2026-11-20T16:18:07.013937+05:30",
+  "vps_evidence_from_user": {
+    "docker_engine": "29.10.0 installed",
+    "docker_compose": "5.8.0 installed",
+    "api_container_image_build": "passed",
+    "web_container_image_build": "passed",
+    "postgresql_engine": "18.6 accepting connections",
+    "application_database": "Restored successfully; all original table row counts and hashes matched",
+    "database_restore_started": true,
+    "database_restore_verified": true,
+    "media_extracted": true,
+    "media_verification": "All 11 original files passed normalized checksum verification; competition files then removed and all 6 advertisements verified again",
+    "profile_cleanup": "committed with all profile/contact row preservation checks passed",
+    "api": "healthy",
+    "web": "healthy",
+    "db": "healthy",
+    "nginx": "running with 127.0.0.1:8080 published to container port 8080",
+    "private_proxy_and_application_checks": "passed",
+    "latest_successful_flyway_version": "60",
+    "public_https_verified": false
+  },
+  "first_install_recovery": {
+    "permissions_defect": "Archive extraction under umask 077 can leave a non-secret PostgreSQL init bind mount at 0700; installer now restores 0755 before startup.",
+    "observed_failure": "PostgreSQL is running, initial setup was skipped after restart, and aplus_kids does not exist.",
+    "health_check": "Uses authenticated SELECT 1 against aplus_kids, with a startup grace period.",
+    "helper": "deploy/ovh/recover-first-install.sh",
+    "sha256": "0cd24987263552c10e89937955d6b57b1ee64d13566013a0ef9f20584f98f3ca",
+    "tests": {
+      "live_database_accessed": false,
+      "port": 55442,
+      "creates_only_missing_role_and_database": "passed",
+      "preserves_existing_credentials_and_rows_on_repeat": "passed",
+      "refuses_unexpected_privileges_and_database_owner": "passed",
+      "populated_target_refused_before_restore_or_media_changes": "passed",
+      "status": "passed",
+      "temporary_cluster_stopped": true
+    },
+    "live_recovery_verified": true,
+    "verified_scope": "Application role/database creation, full database restore, table row hashes and media extraction; subsequent profiles-only conversion and private service checks also verified"
+  },
+  "production_data_policy": {
+    "requested_by_user": "Keep all children including guests and Kids Directory; remove old Kids Champ competition details",
+    "kept": "All account/child/guest/directory/contact identity details, profile/source mappings, passwords, consent/preferences, birthday data and unrelated site configuration/media",
+    "cleared_history_tables": [
+      "kids_champ_submissions",
+      "kids_champ_batches",
+      "kids_champ_calendar_tasks",
+      "kids_champ_audit_log",
+      "kids_champ_message_campaigns",
+      "kids_champ_message_recipients",
+      "kids_champ_message_delivery_events"
+    ],
+    "competition_media_in_new_export": 0,
+    "cleanup_script": "deploy/ovh/start-profiles-only.sh",
+    "cleanup_script_sha256": "416a9b3db3ce86bf4c653e1f57ea2b519a7e7e8b85d5df19ca79a508310f76e8",
+    "transactional_policy_tests": {
+      "live_database_accessed": false,
+      "port": 55443,
+      "retained_counts": {
+        "users": 6,
+        "child_profiles": 4,
+        "kids_champ_guest_contacts": 3,
+        "kids_champ_guest_participants": 909,
+        "directory_people": 130199,
+        "directory_methods": 94659,
+        "directory_sources": 130199,
+        "imported_child_records": 129286
+      },
+      "all_profile_contact_and_other_unrelated_row_hashes_identical": "passed",
+      "all_seven_competition_history_tables_empty": "passed",
+      "unexpected_profile_change_rolls_back_everything": "passed",
+      "lf_and_crlf_checksum_verification_and_bad_digest_rejection": "passed",
+      "generated_json_control_files_use_lf": "passed",
+      "status": "passed",
+      "temporary_cluster_stopped": true
+    },
+    "existing_vps_profile_details_comparison": {
+      "directory_profile_details_match_original_snapshot_ignoring_activity_version_and_timestamp": true,
+      "profile_count": 130199
+    },
+    "live_cleanup_verified": true,
+    "live_retained_counts": {
+      "users": 6,
+      "registered_child_profiles": 4,
+      "guest_contacts": 3,
+      "guest_child_profiles": 909,
+      "directory_profiles": 130199,
+      "imported_child_records": 129286
+    },
+    "live_cleared_counts": {
+      "submissions": 0,
+      "zip_batches": 0,
+      "calendar_tasks": 0,
+      "competition_audit": 0,
+      "message_campaigns": 0
+    },
+    "pre_change_backup_on_vps": "/var/backups/apluskids/before-profiles-only-20261120T094232Z.8VuuOY"
+  },
+  "control_file_newlines": {
+    "generator": "LF explicitly",
+    "existing_manifest_reader": "accepts LF and CRLF",
+    "test": "both formats pass; incorrect hashes fail"
+  },
+  "proxy_network_repair": {
+    "helper": "deploy/tools/fix_proxy_network.py",
+    "sha256": "52393475b60c91eb9509c6901e4e800a431776adc2eaa92fe51df34fb3957747",
+    "cause": "Nginx attached only to internal network, which has no default gateway for host port publication",
+    "change": "Add only nginx to internal and outbound networks; keep host bind 127.0.0.1:8080 and DB internal-only",
+    "tests": {
+      "status": "passed",
+      "release_patch_cases": [
+        {
+          "archive": "aplus-kids-ovh-20261120-final.tar.gz",
+          "only_nginx_network_changed": true,
+          "idempotent": true,
+          "other_checksum_entries_preserved": true,
+          "unknown_changes_refused": true
+        },
+        {
+          "archive": "aplus-kids-ovh-profiles-20261120.tar.gz",
+          "only_nginx_network_changed": true,
+          "idempotent": true,
+          "other_checksum_entries_preserved": true,
+          "unknown_changes_refused": true
+        }
+      ],
+      "restart_scoped_to_nginx_only": true,
+      "loopback_binding_preserved": true,
+      "database_isolation_preserved": true
+    },
+    "live_fix_verified": true,
+    "live_published_port": "127.0.0.1:8080->8080/tcp",
+    "live_private_checks": "Database, API, frontend and private proxy checks passed in operator-provided output",
+    "source": "https://github.com/moby/moby/discussions/53256"
+  }
+}

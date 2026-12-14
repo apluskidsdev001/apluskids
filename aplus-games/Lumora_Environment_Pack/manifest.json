@@ -1,0 +1,162 @@
+[
+  {
+    "asset": "01_Island_Large",
+    "label": "Large grass island",
+    "triangles": 399,
+    "vertices": 290,
+    "materials": 1,
+    "dimensions_blender_m": [
+      6.47,
+      5.116,
+      2.122
+    ],
+    "collision_guidance": "Walkable top z=1.9m; static simplified collider.",
+    "glb_bytes": 51752,
+    "draw_calls": 1,
+    "collider": "colliders/01_Island_Large_COL.glb"
+  },
+  {
+    "asset": "02_Island_Medium",
+    "label": "Medium grass island",
+    "triangles": 300,
+    "vertices": 216,
+    "materials": 1,
+    "dimensions_blender_m": [
+      3.923,
+      3.426,
+      1.572
+    ],
+    "collision_guidance": "Walkable top z=1.35m; static simplified collider.",
+    "glb_bytes": 39580,
+    "draw_calls": 1,
+    "collider": "colliders/02_Island_Medium_COL.glb"
+  },
+  {
+    "asset": "03_Island_Small",
+    "label": "Small jumping island",
+    "triangles": 224,
+    "vertices": 163,
+    "materials": 1,
+    "dimensions_blender_m": [
+      1.937,
+      1.611,
+      0.927
+    ],
+    "collision_guidance": "Walkable top z=0.7m; static simplified collider.",
+    "glb_bytes": 29972,
+    "draw_calls": 1,
+    "collider": "colliders/03_Island_Small_COL.glb"
+  },
+  {
+    "asset": "04_Ramp",
+    "label": "Grassy ramp",
+    "triangles": 53,
+    "vertices": 55,
+    "materials": 1,
+    "dimensions_blender_m": [
+      2.0,
+      3.025,
+      1.432
+    ],
+    "collision_guidance": "Slope rises 0.12m to 1.4m along +Y in Blender.",
+    "glb_bytes": 6460,
+    "draw_calls": 1,
+    "collider": "colliders/04_Ramp_COL.glb"
+  },
+  {
+    "asset": "05_Cliff",
+    "label": "Climbing cliff",
+    "triangles": 202,
+    "vertices": 126,
+    "materials": 1,
+    "dimensions_blender_m": [
+      2.877,
+      1.889,
+      2.686
+    ],
+    "collision_guidance": "Climbable facade on -Y in Blender. Top z=2.55m.",
+    "glb_bytes": 27940,
+    "draw_calls": 1,
+    "collider": "colliders/05_Cliff_COL.glb"
+  },
+  {
+    "asset": "06_Tree_Amber",
+    "label": "Amber tree",
+    "triangles": 644,
+    "vertices": 352,
+    "materials": 1,
+    "dimensions_blender_m": [
+      2.82,
+      2.343,
+      3.439
+    ],
+    "collision_guidance": "Use capsule for trunk; foliage no collider.",
+    "glb_bytes": 76736,
+    "draw_calls": 1,
+    "collider": null
+  },
+  {
+    "asset": "07_Bush",
+    "label": "Berry bush",
+    "triangles": 460,
+    "vertices": 246,
+    "materials": 1,
+    "dimensions_blender_m": [
+      1.475,
+      1.08,
+      0.82
+    ],
+    "collision_guidance": "Decorative; no collider.",
+    "glb_bytes": 64800,
+    "draw_calls": 1,
+    "collider": null
+  },
+  {
+    "asset": "08_Rope_Bridge",
+    "label": "Rope bridge",
+    "triangles": 1928,
+    "vertices": 1124,
+    "materials": 1,
+    "dimensions_blender_m": [
+      3.971,
+      1.39,
+      1.094
+    ],
+    "collision_guidance": "Deck along X; use segmented box colliders.",
+    "glb_bytes": 180252,
+    "draw_calls": 1,
+    "collider": "colliders/08_Rope_Bridge_COL.glb"
+  },
+  {
+    "asset": "09_Coin",
+    "label": "Golden coin",
+    "triangles": 1160,
+    "vertices": 598,
+    "materials": 1,
+    "dimensions_blender_m": [
+      0.64,
+      0.157,
+      0.64
+    ],
+    "collision_guidance": "Trigger sphere; spin in game.",
+    "glb_bytes": 91280,
+    "draw_calls": 1,
+    "collider": null
+  },
+  {
+    "asset": "10_Exit_Portal",
+    "label": "Exit portal",
+    "triangles": 1224,
+    "vertices": 720,
+    "materials": 2,
+    "dimensions_blender_m": [
+      2.25,
+      0.965,
+      2.48
+    ],
+    "collision_guidance": "Trigger box through open arch; add animated portal effect in engine.",
+    "glb_bytes": 115400,
+    "draw_calls": 2,
+    "collider": null
+  }
+]

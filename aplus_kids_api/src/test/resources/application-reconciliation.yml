@@ -1,0 +1,39 @@
+spring:
+  datasource:
+    url: ${RECONCILIATION_DB_URL}
+    username: ${RECONCILIATION_DB_USER}
+    password: ${RECONCILIATION_DB_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+    clean-disabled: true
+    baseline-on-migrate: false
+    validate-on-migrate: true
+  mail:
+    host: 127.0.0.1
+    port: 1
+aplus:
+  frontend-origin: http://localhost:3000
+  auth:
+    jwt-secret: reconciliation-test-only-key-at-least-32-bytes
+    access-token-duration: PT10M
+    refresh-token-duration: P7D
+    remember-me-duration: P30D
+    email-verification-duration: PT1M
+    password-reset-duration: PT10M
+    cookie-secure: false
+    cookie-same-site: Lax
+  kids-champ:
+    storage-path: ${RECONCILIATION_STORAGE}/kids-champ
+  advertisements:
+    storage-path: ${RECONCILIATION_STORAGE}/advertisements
+  special-events:
+    storage-path: ${RECONCILIATION_STORAGE}/special-events
+
+logging:
+  level:
+    org.hibernate.SQL: WARN
+    org.springframework.jdbc: WARN

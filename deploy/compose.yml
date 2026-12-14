@@ -1,0 +1,140 @@
+name: apluskids
+x-api-environment: &api-environment
+  DB_URL: jdbc:postgresql://db:5432/aplus_kids
+  DB_USERNAME: aplus_app
+  SPRING_CONFIG_IMPORT: ""
+  FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:?Set the frontend origin}
+  COOKIE_SECURE: ${COOKIE_SECURE:-true}
+  APLUS_BACKGROUND_WORK_ENABLED: ${APLUS_BACKGROUND_WORK_ENABLED:-false}
+  WHATSAPP_GRAPH_API_VERSION: ${WHATSAPP_GRAPH_API_VERSION:-v25.0}
+  WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
+  WHATSAPP_BUSINESS_ACCOUNT_ID: ${WHATSAPP_BUSINESS_ACCOUNT_ID:-}
+  APLUS_TRUSTED_PROXIES: ${APLUS_TRUSTED_PROXIES:-127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}
+  APLUS_KIDS_CHAMP_STORAGE_PATH: /app/data/kids-champ
+  KIDS_CHAMP_STORAGE_PATH: /app/data/kids-champ
+  APLUS_ADVERTISEMENTS_STORAGE_PATH: /app/data/advertisements
+  APLUS_SPECIAL_EVENTS_STORAGE_PATH: /app/data/special-events
+  APLUS_SITE_MEDIA_STORAGE_PATH: /app/data/site-media
+  JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=75.0"
+  MAIL_HOST: ${MAIL_HOST:-smtp.example.com}
+  MAIL_PORT: ${MAIL_PORT:-587}
+  MAIL_USERNAME: ${MAIL_USERNAME:-}
+  MAIL_FROM: ${MAIL_FROM:-}
+services:
+  db:
+    image: postgres:18.6-bookworm
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1024m
+    cpus: 1.0
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_admin_password
+    secrets: [postgres_admin_password, db_password]
+    volumes:
+      - postgres_data:/var/lib/postgresql
+      - ./postgres/10-application-role.sh:/docker-entrypoint-initdb.d/10-application-role.sh:ro
+    healthcheck:
+      test: [CMD-SHELL, "export PGPASSWORD=\"$$(cat /run/secrets/db_password)\" PGCONNECT_TIMEOUT=3; psql -X -w -h 127.0.0.1 -U aplus_app -d aplus_kids -v ON_ERROR_STOP=1 -Atqc 'SELECT 1' >/dev/null"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
+    networks: [internal]
+  api:
+    image: apluskids-api:local
+    build: ../aplus_kids_api
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1536m
+    cpus: 2.0
+    environment:
+      <<: *api-environment
+      SUPER_ADMIN_BOOTSTRAP_ENABLED: "false"
+    secrets: [db_password, jwt_secret, smtp_password, whatsapp_encryption_secret, whatsapp_access_token, whatsapp_webhook_verify_token, whatsapp_app_secret, youtube_encryption_key, mail_encryption_key]
+    volumes: [media_data:/app/data]
+    depends_on:
+      db: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, curl, --fail, --silent, http://127.0.0.1:8081/api/v1/health]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 90s
+    networks: [internal, outbound]
+  web:
+    build: ../aplus_kids_web
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    cpus: 1.0
+    environment:
+      API_INTERNAL_URL: http://api:8081
+    depends_on:
+      api: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 20s
+      timeout: 10s
+      retries: 5
+    networks: [internal]
+  nginx:
+    image: nginx:1.28-alpine
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    cpus: 0.5
+    # Private by default. TLS ingress configuration is an explicit deployment step.
+    ports: ["127.0.0.1:8080:8080"]
+    volumes: ["./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro"]
+    depends_on:
+      api: {condition: service_healthy}
+      web: {condition: service_healthy}
+    healthcheck:
+      test: [CMD-SHELL, "wget --spider -q http://127.0.0.1:8080/healthz || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    # Docker does not publish host ports on internal-only networks.
+    # Retain the private application network and add the gateway-capable network.
+    networks: [internal, outbound]
+  bootstrap:
+    image: apluskids-api:local
+    build: ../aplus_kids_api
+    profiles: [bootstrap]
+    restart: "no"
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1024m
+    cpus: 1.0
+    environment:
+      <<: *api-environment
+      SPRING_PROFILES_ACTIVE: bootstrap
+      SUPER_ADMIN_BOOTSTRAP_ENABLED: "true"
+      SUPER_ADMIN_BOOTSTRAP_EMAIL: ${SUPER_ADMIN_BOOTSTRAP_EMAIL:-}
+      SUPER_ADMIN_BOOTSTRAP_NAME: ${SUPER_ADMIN_BOOTSTRAP_NAME:-}
+      SUPER_ADMIN_BOOTSTRAP_PHONE: ${SUPER_ADMIN_BOOTSTRAP_PHONE:-}
+      SUPER_ADMIN_BOOTSTRAP_PASSWORD_FILE: /run/secrets/bootstrap_password
+    secrets: [db_password, jwt_secret, smtp_password, bootstrap_password]
+    volumes: [media_data:/app/data]
+    depends_on:
+      db: {condition: service_healthy}
+    networks: [internal, outbound]
+volumes:
+  postgres_data:
+  media_data:
+networks:
+  internal: {internal: true}
+  outbound: {}
+secrets:
+  youtube_encryption_key: {file: "${YOUTUBE_ENCRYPTION_KEY_FILE:-/dev/null}"}
+  mail_encryption_key: {file: "${MAIL_ENCRYPTION_KEY_FILE:-/dev/null}"}
+  postgres_admin_password: {file: "${POSTGRES_ADMIN_PASSWORD_FILE:?Set external secret file}"}
+  db_password: {file: "${APP_DB_PASSWORD_FILE:?Set external secret file}"}
+  jwt_secret: {file: "${JWT_SECRET_FILE:?Set external secret file}"}
+  smtp_password: {file: "${SMTP_PASSWORD_FILE:?Set external secret file}"}
+  whatsapp_encryption_secret: {file: "${WHATSAPP_ENCRYPTION_SECRET_FILE:-/dev/null}"}
+  whatsapp_access_token: {file: "${WHATSAPP_ACCESS_TOKEN_FILE:-/dev/null}"}
+  whatsapp_webhook_verify_token: {file: "${WHATSAPP_WEBHOOK_VERIFY_TOKEN_FILE:-/dev/null}"}
+  whatsapp_app_secret: {file: "${WHATSAPP_APP_SECRET_FILE:-/dev/null}"}
+  bootstrap_password: {file: "${SUPER_ADMIN_BOOTSTRAP_PASSWORD_FILE:-/dev/null}"}

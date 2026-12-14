@@ -1,0 +1,642 @@
+{
+  "results": [
+    {
+      "name": "Home renders published content, events and schedule; live destination preserved",
+      "passed": true
+    },
+    {
+      "name": "Mobile search and guest login dialog retain behavior",
+      "passed": true
+    },
+    {
+      "name": "Admin-disabled navigation and shortcuts remain hidden",
+      "passed": true
+    },
+    {
+      "name": "Watch published programs, search, filters and schedule work",
+      "passed": true
+    },
+    {
+      "name": "Kids Zone respects published disabled section",
+      "passed": true
+    },
+    {
+      "name": "Kids Champ sends existing multipart contract and tracks result",
+      "passed": true
+    },
+    {
+      "name": "Login retains POST payload and API error display",
+      "passed": true
+    },
+    {
+      "name": "Birthday preview retains booking/payment restriction",
+      "passed": true
+    },
+    {
+      "name": "Market category filtering and product detail remain usable",
+      "passed": true
+    },
+    {
+      "name": "Home visual layout at 320px",
+      "passed": true
+    },
+    {
+      "name": "Home visual layout at 768px",
+      "passed": true
+    },
+    {
+      "name": "Home visual layout at 1440px",
+      "passed": true
+    },
+    {
+      "name": "Narrow mobile layout: /watch/",
+      "passed": true
+    },
+    {
+      "name": "Narrow mobile layout: /kids-zone/",
+      "passed": true
+    },
+    {
+      "name": "Narrow mobile layout: /market/",
+      "passed": true
+    },
+    {
+      "name": "Narrow mobile layout: /about-us/",
+      "passed": true
+    },
+    {
+      "name": "Narrow mobile layout: /login/",
+      "passed": true
+    },
+    {
+      "name": "Narrow mobile layout: /register/",
+      "passed": true
+    },
+    {
+      "name": "Narrow mobile layout: /kids-champ/",
+      "passed": true
+    },
+    {
+      "name": "Narrow mobile layout: /birthdays/",
+      "passed": true
+    },
+    {
+      "name": "Admin route excludes public presentation styles",
+      "passed": true
+    }
+  ],
+  "runtimeIssues": [
+    "Hydration failed because the server rendered text didn't match the client. As a result this tree will be regenerated on the client. This can happen if a SSR-ed Client Component used:\n\n- A server/client branch `if (typeof window !== 'undefined')`.\n- Variable input such as `Date.now()` or `Math.random()` which changes each time it's called.\n- Date formatting in a user's locale which doesn't match the server.\n- External changing data without sending a snapshot of it along with the HTML.\n- Invalid HTML tag nesting.\n\nIt can also happen if the client has a browser extension installed which messes with the HTML before React loaded.\n\nhttps://react.dev/link/hydration-mismatch\n\n  ...\n    <RedirectBoundary>\n      <RedirectErrorBoundary router={{...}}>\n        <InnerLayoutRouter url=\"/kids-champ/\" tree={[...]} params={{}} cacheNode={{rsc:{...}, ...}} segmentPath={[...]} ...>\n          <SegmentViewNode type=\"page\" pagePath=\"kids-champ...\">\n            <SegmentTrieNode>\n            <KidsChampPage>\n              <KidsChamp>\n                <main className=\"jsx-a01872...\">\n                  <section className=\"jsx-a01872...\">\n                    <header>\n                    <div style={{...}} className=\"jsx-a01872...\">\n                      <div className=\"jsx-a01872...\">\n                        <div>\n                        <form onSubmit={function submit} className=\"jsx-a01872...\">\n                          <div>\n                          <div className=\"jsx-a01872...\">\n                            <label>\n                            <label>\n                            <label>\n                            <label>\n                            <label>\n                            <label className=\"jsx-a01872...\">\n                              <input>\n                              <datalist id=\"kc-countries\" className=\"jsx-a01872...\">\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option className=\"jsx-a01872adc97678e0\">\n+                                 Falkland Islands (Islas Malvinas)\n-                                 Falkland Islands\n                                ...\n                            ...\n                          ...\n                        ...\n                    ...\n                  ...\n          ...\n        ...\n",
+    "Hydration failed because the server rendered text didn't match the client. As a result this tree will be regenerated on the client. This can happen if a SSR-ed Client Component used:\n\n- A server/client branch `if (typeof window !== 'undefined')`.\n- Variable input such as `Date.now()` or `Math.random()` which changes each time it's called.\n- Date formatting in a user's locale which doesn't match the server.\n- External changing data without sending a snapshot of it along with the HTML.\n- Invalid HTML tag nesting.\n\nIt can also happen if the client has a browser extension installed which messes with the HTML before React loaded.\n\nhttps://react.dev/link/hydration-mismatch\n\n  ...\n    <RedirectBoundary>\n      <RedirectErrorBoundary router={{...}}>\n        <InnerLayoutRouter url=\"/kids-champ/\" tree={[...]} params={{}} cacheNode={{rsc:{...}, ...}} segmentPath={[...]} ...>\n          <SegmentViewNode type=\"page\" pagePath=\"kids-champ...\">\n            <SegmentTrieNode>\n            <KidsChampPage>\n              <KidsChamp>\n                <main className=\"jsx-a01872...\">\n                  <section className=\"jsx-a01872...\">\n                    <header>\n                    <div style={{...}} className=\"jsx-a01872...\">\n                      <div className=\"jsx-a01872...\">\n                        <div>\n                        <form onSubmit={function submit} className=\"jsx-a01872...\">\n                          <div>\n                          <div className=\"jsx-a01872...\">\n                            <label>\n                            <label>\n                            <label>\n                            <label>\n                            <label>\n                            <label className=\"jsx-a01872...\">\n                              <input>\n                              <datalist id=\"kc-countries\" className=\"jsx-a01872...\">\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option>\n                                <option className=\"jsx-a01872adc97678e0\">\n+                                 Falkland Islands (Islas Malvinas)\n-                                 Falkland Islands\n                                ...\n                            ...\n                          ...\n                        ...\n                    ...\n                  ...\n          ...\n        ...\n"
+  ],
+  "requests": [
+    {
+      "path": "/api/v1/advertisements/slots/HOME_AFTER_HERO",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/advertisements/slots/HOME_AFTER_SHORTCUTS",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-watch-videos",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/special-events",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/advertisements/slots/HOME_BEFORE_SCHEDULE",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-watch-schedule",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-footer-content",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/header-navigation",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-home-hero",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-home-shortcuts",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-home-live",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-watch-videos",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-watch-schedule",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-footer-content",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/advertisements/slots/HOME_AFTER_HERO",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/advertisements/slots/HOME_AFTER_SHORTCUTS",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-watch-videos",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/special-events",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/advertisements/slots/HOME_BEFORE_SCHEDULE",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-watch-schedule",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-footer-content",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/header-navigation",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-home-hero",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-home-shortcuts",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-home-live",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-watch-videos",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-watch-schedule",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-footer-content",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/advertisements/slots/WATCH_BEFORE_CATEGORIES",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-footer-content",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/header-navigation",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-watch-categories",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-watch-videos",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-watch-copy",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-watch-schedule",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-footer-content",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/advertisements/slots/KIDS_ZONE_AFTER_HERO",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-kids-zone-content",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-footer-content",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/header-navigation",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-kids-zone-content",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-footer-content",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/auth/refresh",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/header-navigation",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/kids-champ/upload-policy",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/profile",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/kids-champ/upload-policy",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/profile",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/kids-champ/events",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/auth/refresh",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/auth/refresh",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/kids-champ/submissions",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/auth/refresh",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/kids-champ/track/KC-2026-TESTCODE01",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/auth/refresh",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/kids-champ/events",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/header-navigation",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/auth/login",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/header-navigation",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/advertisements/slots/MARKET_PROMO_BANNER",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-footer-content",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/header-navigation",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-footer-content",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/advertisements/slots/HOME_AFTER_HERO",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/advertisements/slots/HOME_AFTER_SHORTCUTS",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-watch-videos",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/special-events",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/advertisements/slots/HOME_BEFORE_SCHEDULE",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-watch-schedule",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-footer-content",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/header-navigation",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-home-hero",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-home-shortcuts",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-home-live",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-watch-videos",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-watch-schedule",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-footer-content",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/advertisements/slots/HOME_AFTER_HERO",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/advertisements/slots/HOME_AFTER_SHORTCUTS",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-watch-videos",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/special-events",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/advertisements/slots/HOME_BEFORE_SCHEDULE",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-watch-schedule",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-footer-content",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/header-navigation",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-home-hero",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-home-shortcuts",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-home-live",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-watch-videos",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-watch-schedule",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-footer-content",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/advertisements/slots/HOME_AFTER_HERO",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/advertisements/slots/HOME_AFTER_SHORTCUTS",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-watch-videos",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/special-events",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/advertisements/slots/HOME_BEFORE_SCHEDULE",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-watch-schedule",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-footer-content",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/header-navigation",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-home-hero",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-home-shortcuts",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-home-live",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-watch-videos",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-watch-schedule",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-footer-content",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/advertisements/slots/WATCH_BEFORE_CATEGORIES",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-footer-content",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/header-navigation",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-watch-categories",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-watch-videos",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-watch-copy",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-watch-schedule",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-footer-content",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/advertisements/slots/KIDS_ZONE_AFTER_HERO",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-kids-zone-content",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-footer-content",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/header-navigation",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-kids-zone-content",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-footer-content",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/advertisements/slots/MARKET_PROMO_BANNER",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-footer-content",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/header-navigation",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-footer-content",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-footer-content",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/header-navigation",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/site-content/aplus-published-footer-content",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/header-navigation",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/header-navigation",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/auth/refresh",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/header-navigation",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/kids-champ/upload-policy",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/profile",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/kids-champ/upload-policy",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/profile",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/kids-champ/events",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/auth/refresh",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/header-navigation",
+      "method": "GET"
+    }
+  ]
+}

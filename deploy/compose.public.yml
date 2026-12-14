@@ -1,0 +1,31 @@
+# Public Ubuntu/VPS ingress. Keep compose.yml alone for a private rehearsal.
+services:
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    cpus: 0.5
+    environment:
+      DOMAIN: ${DOMAIN:?Set the public domain}
+      ACME_EMAIL: ${ACME_EMAIL:?Set the certificate contact email}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./ovh/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api: {condition: service_healthy}
+      web: {condition: service_healthy}
+    healthcheck:
+      test: [CMD-SHELL, "caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    networks: [internal, outbound]
+volumes:
+  caddy_data:
+  caddy_config:

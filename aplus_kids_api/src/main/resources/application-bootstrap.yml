@@ -1,0 +1,7 @@
+# Explicit operator-only mode; exits after the ApplicationRunner completes.
+server:
+  address: 127.0.0.1
+  port: 0
+aplus:
+  bootstrap:
+    enabled: ${SUPER_ADMIN_BOOTSTRAP_ENABLED:false}

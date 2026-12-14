@@ -1,0 +1,38 @@
+{
+	email {$ACME_EMAIL}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+	request_body {
+		max_size 152MB
+	}
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options SAMEORIGIN
+		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		Content-Security-Policy "default-src 'self'; object-src 'none'; script-src 'self' 'unsafe-inline' https://www.youtube.com https://s.ytimg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https://i.ytimg.com https:; font-src 'self' data: https://fonts.gstatic.com; media-src 'self' blob: data:; frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com https://drive.google.com; connect-src 'self' https:; frame-ancestors 'self'; base-uri 'self'; form-action 'self';"
+		-Server
+	}
+	handle /healthz {
+		respond "ok" 200
+	}
+	handle /api/v1/kids-champ/events {
+		reverse_proxy api:8081 {
+			header_up X-Real-IP {remote_host}
+			flush_interval -1
+		}
+	}
+	handle /api/* {
+		reverse_proxy api:8081 {
+			header_up X-Real-IP {remote_host}
+		}
+	}
+	handle {
+		reverse_proxy web:3000 {
+			header_down -Content-Security-Policy
+		}
+	}
+}

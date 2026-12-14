@@ -1,0 +1,2 @@
+import Link from "next/link";
+export default function VideoNotFound() { return <main className="mx-auto min-h-[60vh] max-w-4xl px-6 pb-16 pt-40"><h1 className="text-3xl font-bold text-slate-800">This video is unavailable.</h1><p className="mt-4 text-slate-500">It may be hidden, private or no longer available.</p><Link href="/watch" className="mt-6 inline-block text-blue-600 underline">Back to video library</Link></main>; }

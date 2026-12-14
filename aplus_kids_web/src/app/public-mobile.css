@@ -1,0 +1,156 @@
+/* All overrides are public-only and stop at the existing laptop breakpoint. */
+@media (max-width: 63.999rem) {
+  .public-mobile-site {
+    --mobile-ink: #122552;
+    --mobile-blue: #0877ef;
+    --mobile-paper: #f7faff;
+  }
+
+  body:has(.public-mobile-site) { background: #f7faff; padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+  .public-mobile-site :where(h1, h2, h3) { text-wrap: balance; }
+  .public-mobile-site :where(p, a, label) { overflow-wrap: break-word; }
+  .public-mobile-site :where(a, button, input, select, textarea):focus-visible { outline: 2px solid #0877ef; outline-offset: 2px; }
+  .public-mobile-site :where(input, select, textarea):not([type=checkbox]):not([type=radio]):not([type=hidden]) { font-size: 16px; }
+  .public-mobile-site :where(input, select):not([type=checkbox]):not([type=radio]):not([type=hidden]) { min-height: 48px; }
+  .public-mobile-site :where(input[type=checkbox], input[type=radio]) { flex-shrink: 0; }
+  .public-mobile-site :where(button, a):active { -webkit-tap-highlight-color: transparent; }
+  .public-mobile-site [data-scroll-reveal] { filter: none; }
+
+  .public-mobile-site .mobile-topbar {
+    display: flex; align-items: center; justify-content: flex-start;
+    min-height: 0; padding: calc(10px + env(safe-area-inset-top)) 16px 6px;
+    background: transparent; border-bottom: 0; box-shadow: none;
+  }
+  .public-mobile-site .mobile-brand { display: inline-flex; align-items: center; }
+  .public-mobile-site .mobile-brand-logo { width: auto; height: 34px; object-fit: contain; object-position: left center; }
+
+  .public-mobile-site .mobile-bottom-nav {
+    bottom: max(10px, env(safe-area-inset-bottom)); left: 12px; right: 12px;
+    height: 72px; padding: 6px; border: 1px solid #e1eaf9; border-radius: 25px;
+    background: rgb(255 255 255 / 97%); box-shadow: 0 8px 40px #193d7126;
+  }
+  .public-mobile-site .mobile-bottom-nav > a,
+  .public-mobile-site .mobile-bottom-nav > div > button { border-radius: 19px; gap: 3px; font-size: 10.5px; }
+  .public-mobile-site .mobile-bottom-nav > a[aria-current=page] { background: #e8f2ff; color: #0868d7; box-shadow: inset 0 0 0 1px #d6e8ff; }
+  .public-mobile-site .mobile-bottom-nav > a[aria-current=page]::after { content: ""; width: 4px; height: 4px; border-radius: 50%; background: #0877ef; }
+  .public-mobile-site .mobile-bottom-nav img { width: 23px; height: 23px; }
+  .public-mobile-site .mobile-more-panel { width: min(280px, calc(100vw - 36px)); padding: 10px; border-radius: 22px; border-color: #dce9f9; }
+  .public-mobile-site .mobile-more-panel a { min-height: 48px; font-size: 14px; }
+  .public-mobile-site [role=dialog][aria-label="Search A Plus Kids"] { bottom: calc(90px + env(safe-area-inset-bottom)); border: 1px solid #d8e6f8; }
+  .public-mobile-site [role=dialog] :where(button[aria-label^=Close]) { min-width: 44px; min-height: 44px; }
+
+  .public-mobile-site .mobile-home-hero {
+    margin: calc(58px + env(safe-area-inset-top)) 16px 22px;
+    height: auto; min-height: 0; border-radius: 30px; border: 1px solid #e1edf8;
+    background: linear-gradient(145deg, #f4faff, #edf5ff 65%, #fff8e7); box-shadow: 0 12px 32px #1848800c;
+  }
+  .public-mobile-site .home-hero-illustration { display: none; }
+  .public-mobile-site .mobile-hero-content { min-height: 0; padding: 28px 22px 30px; align-items: flex-start; }
+  .public-mobile-site .mobile-hero-copy { max-width: 100%; }
+  .public-mobile-site .mobile-hero-eyebrow { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 16px; padding: 7px 10px; border-radius: 99px; background: #fff4cf; color: #7a4b00; font: 700 9px/1.2 Arial, sans-serif; letter-spacing: .09em; }
+  .public-mobile-site .mobile-home-hero h1 { font-size: clamp(30px, 8.5vw, 49px); line-height: 1.1; letter-spacing: -.02em; }
+  .public-mobile-site .mobile-home-hero p { max-width: 42ch; margin-top: 14px; font: 500 14px/1.6 Arial, sans-serif; }
+  .public-mobile-site .mobile-hero-actions { margin-top: 22px; gap: 10px; }
+  .public-mobile-site .mobile-hero-actions > a { min-height: 48px; border-radius: 16px; padding-inline: 14px; font-size: 13px; }
+  .public-mobile-site .mobile-hero-secondary { display: flex; height: 48px; gap: 8px; background: white; border: 1px solid #dbe7f7; color: #183569; box-shadow: none; }
+  .public-mobile-site .mobile-hero-secondary > span { width: 24px; height: 24px; }
+
+  .public-mobile-site .mobile-shortcuts { background: #f7faff; padding: 8px 16px 28px; }
+  .public-mobile-site .mobile-shortcuts h2 { font-size: 23px; letter-spacing: -.02em; }
+  .public-mobile-site .mobile-shortcut-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin-top: 18px; }
+  .public-mobile-site .mobile-shortcut-card { min-height: 0; border-radius: 24px; padding: 10px; box-shadow: 0 5px 16px #263c6507; }
+  .public-mobile-site .mobile-shortcut-card > div:first-child { min-height: 120px; border-radius: 18px; background: #fff3d8; }
+  .public-mobile-site .mobile-shortcut-card:nth-child(2) > div:first-child { background: #f1eaff; }
+  .public-mobile-site .mobile-shortcut-card > div:last-child { padding: 12px 4px 6px; }
+  .public-mobile-site .mobile-shortcut-card h3 { font-size: 17px; }
+  .public-mobile-site .mobile-shortcut-card p { font: 400 12px/1.5 Arial,sans-serif; margin-top: 6px; }
+  .public-mobile-site .mobile-live-card { grid-column: 1/-1; display: grid; grid-template-columns: 44% 1fr; align-items: center; gap: 8px; min-height: 150px; border: 1px solid #d5e8fc; background: linear-gradient(110deg,#e8f5ff,#fff); }
+  .public-mobile-site .mobile-live-card > div:first-child { height: 140px; min-height: 0; background: #d7edff; }
+  .public-mobile-site .mobile-live-card > div:first-child > span:last-child { font-size: 9px; bottom: 9px; left: 9px; right: 4px; }
+  .public-mobile-site .mobile-live-card > div:first-child > span:nth-child(3) { top: 9px; left: 9px; padding: 4px 7px; font-size: 9px; }
+  .public-mobile-site .mobile-live-card > div:first-child > span:nth-child(4) > span { height: 42px; width: 42px; }
+  .public-mobile-site .mobile-live-card > div:last-child { padding: 8px; }
+
+  .public-mobile-site .mobile-content-section { background: #f7faff; padding: 18px 16px 12px; }
+  .public-mobile-site .mobile-content-section h2 { font-size: 23px; line-height: 1.2; }
+  .public-mobile-site .mobile-content-section > div > div:first-child { gap: 12px; align-items: center; }
+  .public-mobile-site .mobile-content-section [data-focus-strip] { margin-inline: -16px; padding-inline: 16px; scroll-padding-inline: 16px; scroll-snap-type: x mandatory; }
+  .public-mobile-site .mobile-content-section [data-focus-item] { flex: 0 0 min(82vw,340px); width: min(82vw,340px); }
+  .public-mobile-site .mobile-content-section [data-focus-item] > button { width: 100%; border-radius: 23px; box-shadow: 0 5px 16px #263c6508; }
+  .public-mobile-site .mobile-schedule [data-focus-strip] { flex-direction: row; overflow-x: auto; align-items: stretch; }
+
+  .public-mobile-site .mobile-event-dialog { padding: 16px; }
+  .public-mobile-site .mobile-event-dialog > div { max-height: calc(100dvh - 32px); padding: 24px; border-radius: 26px; }
+  .public-mobile-site .mobile-event-dialog h3 { font-size: 28px; padding-top: 32px; }
+  .public-mobile-site .mobile-event-dialog p { font-size: 15px; line-height: 1.65; }
+  .public-mobile-site .mobile-event-dialog h4 { font-size: 20px; }
+  .public-mobile-site .mobile-event-dialog button[aria-label^=Close] { top: 12px; right: 12px; height: 44px; width: 44px; }
+  .public-mobile-site .mobile-watch { background: #f7faff; padding-top: calc(54px + env(safe-area-inset-top)); }
+  .public-mobile-site .mobile-watch > section { padding-inline: 16px; }
+  .public-mobile-site .mobile-watch > .watch-hero { min-height: calc(100svh - 54px - env(safe-area-inset-top)); padding-top: 24px; padding-bottom: calc(106px + env(safe-area-inset-bottom)); background: radial-gradient(ellipse at top right,#ffedb7,transparent 70%),#f7faff; }
+  .public-mobile-site .mobile-watch h1 { width: auto; max-width: 100%; font-size: 36px; line-height: 1.15; }
+  .public-mobile-site .mobile-watch h2 { font-size: 25px; }
+  .public-mobile-site .watch-mobile-width { width: 100%; max-width: 100%; }
+  .public-mobile-site .mobile-watch a[aria-label^=Watch] { border-radius: 22px; box-shadow: 0 5px 18px #12255209; }
+  .public-mobile-site .mobile-watch button { min-height: 44px; }
+  .public-mobile-site .mobile-watch form { max-width: 100%; }
+
+  .public-mobile-site .mobile-kids-zone > section:first-of-type { min-height: 0; padding-top: calc(68px + env(safe-area-inset-top)); padding-bottom: 32px; }
+  .public-mobile-site .mobile-kids-zone > section { padding-inline: 20px; }
+  .public-mobile-site .mobile-kids-zone h2 { font-size: clamp(26px,7vw,36px); line-height: 1.2; }
+  .public-mobile-site .mobile-market-notice { position: relative; inset: auto; z-index: auto; margin: calc(60px + env(safe-area-inset-top)) 16px 12px; padding: 12px 16px; border-radius: 18px; font: 500 13px/1.6 Arial,sans-serif; text-align: left; }
+  .public-mobile-site .mobile-market > section:first-child { padding-top: 0; }
+  .public-mobile-site .mobile-market > section:first-child > div { width: calc(100% - 32px); }
+  .public-mobile-site .mobile-market > section:first-child > div > div { border-radius: 28px; }
+  .public-mobile-site .mobile-market h1 { font-size: 42px; }
+  .public-mobile-site .mobile-market #market-categories { scroll-margin-top: 64px; }
+  .public-mobile-site .mobile-market button { min-height: 44px; }
+  .public-mobile-site .mobile-product-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+  .public-mobile-site .mobile-product-grid > div { padding: 10px; border-radius: 22px; min-width: 0; box-shadow: 0 5px 18px #12255209; }
+  .public-mobile-site .mobile-product-grid h3 { font-size: 14px; }
+  .public-mobile-site .mobile-product-grid p { font-size: 16px; }
+  .public-mobile-site .mobile-product-grid p.line-through { font-size: 12px; }
+
+
+  .public-mobile-site .birthday-soft { padding: calc(60px + env(safe-area-inset-top)) 12px 18px; background: radial-gradient(circle at 5% 0,#fff0c6,transparent 40%),#eff7ff; }
+  .public-mobile-site .birthday-soft > section { height: calc(100dvh - 156px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); min-height: 450px; border: 1px solid #d7e6f6; border-radius: 24px; box-shadow: 0 12px 36px #213e6810; }
+  .public-mobile-site .birthday-soft form { border-radius: 20px; }
+  .public-mobile-site .birthday-soft button:not([data-birthday-remove="true"]) { min-height: 44px; }
+  .public-mobile-site .kidschamp-studio { padding: calc(58px + env(safe-area-inset-top)) 12px 24px; }
+  .public-mobile-site .kidschamp-studio button { min-height: 44px; }
+  .public-mobile-site .mobile-birthday-notice { position: relative; inset: auto; z-index: auto; margin: calc(60px + env(safe-area-inset-top)) 16px 0; padding: 14px 16px; border-radius: 18px; text-align: left; font: 500 13px/1.6 Arial,sans-serif; }
+  .public-mobile-site .mobile-birthday-notice + div .birthday-soft { padding-top: 14px; }
+  .public-mobile-site .mobile-birthday-notice + div .birthday-soft > section { height: calc(100dvh - 272px); min-height: 380px; }
+  .public-mobile-site .mobile-about { border-top: 5px solid #ffe7a0; }
+  .public-mobile-site .mobile-about [data-about-reveal] { scroll-margin-top: 60px; }
+
+  .public-mobile-site [data-public-auth]:not([data-embedded]) { padding: calc(68px + env(safe-area-inset-top)) 16px 32px; margin-bottom: 0; min-height: calc(100dvh - 60px); background: radial-gradient(circle at 0 15%,#ffecc0,transparent 45%), radial-gradient(circle at 100% 70%,#e4dcff,transparent 55%),#f1f8ff; }
+  .public-mobile-site [data-public-auth] > section { padding: 26px 20px; border: 1px solid #e0eaf7; border-radius: 28px; box-shadow: 0 12px 36px #213e6810; }
+  .public-mobile-site [data-public-auth] form button[type=submit] { border-radius: 16px; min-height: 50px; }
+  .public-mobile-site .profile-page .profile-panel { border-color: #e2eaf7; border-radius: 24px; box-shadow: 0 6px 24px #20396708; }
+  .public-mobile-site .profile-page button { min-height: 44px; }
+
+  .public-mobile-site #site-footer { margin-top: 24px; border-top: 1px solid #dfe9f7; border-radius: 28px 28px 0 0; background: linear-gradient(160deg,#edf5ff,#fff8ec); padding-inline: 18px; }
+  html[data-watch-theme="dark"] .public-mobile-site #site-footer { border-top-color: #26262f; background: #141418; }
+  .public-mobile-site #site-footer nav :where(a[href]) { min-height: 32px; display: inline-flex; align-items: center; }
+  .public-mobile-site #site-footer p { line-height: 1.55; }
+}
+
+@media (max-width: 359px) {
+  .public-mobile-site .mobile-topbar { padding-inline: 12px; }
+  .public-mobile-site .mobile-brand-logo { height: 26px; }
+  .public-mobile-site .mobile-hero-content { padding-inline: 18px; }
+  .public-mobile-site .mobile-hero-copy { max-width: 100%; }
+  .public-mobile-site .mobile-bottom-nav { left: 6px; right: 6px; padding: 4px; }
+}
+
+@media (prefers-reduced-motion: reduce) and (max-width: 63.999rem) {
+  .public-mobile-site *,
+  .public-mobile-site *::before,
+  .public-mobile-site *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+  }
+}

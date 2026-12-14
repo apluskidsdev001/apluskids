@@ -1,0 +1,4 @@
+CREATE INDEX idx_kc_submission_batch_lookup ON kids_champ_submissions(batch_id);
+CREATE INDEX idx_kc_submission_child_lookup ON kids_champ_submissions(child_profile_id);
+CREATE INDEX idx_kc_recipient_provider_lookup ON kids_champ_message_recipients(provider_message_id) WHERE provider_message_id IS NOT NULL;
+CREATE INDEX idx_kc_audit_actor_lookup ON kids_champ_audit_log(actor_user_id);

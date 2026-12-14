@@ -1,0 +1,11 @@
+# Admin media uploads
+
+Home Hero and Live TV now use video upload boxes. Shortcut icons use image uploads. Each box shows the existing media location, an image/video preview where applicable, and an upload/replacement picker. Existing button destinations remain ordinary link fields. Special Events retains cover image upload/replacement and now also supports event video uploads. Shared Sections links to Watch Admin, where programs, trailers and shorts now support video upload/replacement. Existing YouTube/Vimeo content continues playing until replaced.
+
+Upload first, then save the item/draft and publish using the existing controls. Special Events uses its existing immediate save flow. A failed upload preserves the field's existing value. Images: JPG, PNG, GIF or WebP, up to 20 MB and 16 million pixels. Videos: MP4 or WebM, up to 150 MB; use browser-compatible codecs. Files are checked on the server, named with random identifiers and never overwrite existing files. SVG and executable files are rejected. Video validation checks the container signature; this feature does not transcode videos.
+
+`POST /api/v1/admin/site-media` accepts multipart `file`, requires existing administrator authorization, and returns URL/name/type/size. `GET /api/v1/site-media/{name}` serves immutable media publicly, with Spring Resource byte-range support for playback. Uploads are public media once stored; do not upload private files through this editor.
+
+Storage defaults to `aplus_kids_api/data/site-media` when starting in the API directory. Override with `APLUS_SITE_MEDIA_STORAGE_PATH`. Docker Compose stores it under `/app/data/site-media` in the existing media volume. Include this directory in backups. Replaced and unused uploads are retained so drafts, Undo and existing published references remain valid; storage cleanup is manual for now. No database migration is required.
+
+Validation: Maven media tests cover upload persistence on reopening storage, safe replacement, anonymous denial, invalid contents/types and path traversal. Next.js production build and ESLint were checked. Interactive browser upload testing against a running authenticated API remains a manual check. Restart the API and frontend after deploying these changes.

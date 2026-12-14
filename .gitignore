@@ -1,0 +1,43 @@
+# Local logs and temporary tunnel output
+*.log
+*.log.*
+**/logs/
+
+# Local environment and secret configuration files
+.env
+.env.*
+!.env.example
+application-local*.yml
+application-whatsapp*.yml
+*.secret
+
+# Runtime uploads and generated Kids Champ archives contain private user data
+/aplus_kids_api/data/
+
+# Operating-system and editor files
+.DS_Store
+Thumbs.db
+/.idea/
+/.vscode/
+
+# Reproducible dependencies, build outputs and caches (tracked files remain tracked)
+**/node_modules/
+**/.next/
+**/.next-creative-check/
+**/target/
+**/out/
+**/dist/
+**/coverage/
+*.tsbuildinfo
+
+# Local staging & heavy 3D source/backup archives
+/NEED_TO_ADD/
+/aplus_kids_web/aplus_kids_web/
+/aplus_kids_web/artifacts/
+/aplus-games/BLENDER/
+/aplus-games/*.zip
+**/*.blend1
+
+# Python caches
+**/__pycache__/
+*.pyc

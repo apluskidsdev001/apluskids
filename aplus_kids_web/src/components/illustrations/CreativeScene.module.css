@@ -1,0 +1,269 @@
+.scene {
+  --scene-accent: #12a8df;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 13;
+  min-width: 0;
+  isolation: isolate;
+}
+
+.imagination { --scene-accent: #12a8df; }
+.birthday { --scene-accent: #f6b824; }
+.art { --scene-accent: #8a64df; }
+
+.artwork {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.imaginationSvg {
+  overflow: visible;
+}
+
+.sparkle {
+  position: absolute;
+  top: 18%;
+  right: 18%;
+  width: 18px;
+  height: 18px;
+  background: var(--scene-accent);
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+}
+
+.orbit {
+  position: absolute;
+  bottom: 23%;
+  left: 12%;
+  width: 12px;
+  height: 12px;
+  border: 3px solid var(--scene-accent);
+  border-radius: 50%;
+}
+
+/* Orbit transforms pivot strictly at each <g>'s local user-space origin (0, 0) */
+.orbitArm,
+.orbitArmReverse,
+.orbitCounter,
+.orbitCounterReverse {
+  transform-box: view-box;
+  transform-origin: 0px 0px;
+}
+
+.tvFloat,
+.tvShadow,
+.backdropBlob,
+.sunFloat,
+.burstRays,
+.antennaWiggle,
+.screenClouds,
+.rocketFlight,
+.rocketFlame,
+.swirlFloat,
+.starSpinSlow,
+.starSpinFast,
+.sparklePulse {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.rocketFlame {
+  transform-origin: 50% 10%;
+}
+
+.antennaWiggle {
+  transform-origin: 50% 95%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .scene[data-animated="true"] .sparkle {
+    animation: twinkle 3.2s ease-in-out infinite;
+  }
+
+  .scene[data-animated="true"] .orbit {
+    animation: drift 4.4s ease-in-out infinite;
+  }
+
+  .scene[data-animated="true"] .orbitArm {
+    animation-name: orbitCw;
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+  }
+
+  .scene[data-animated="true"] .orbitCounter {
+    animation-name: orbitCcw;
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+  }
+
+  .scene[data-animated="true"] .orbitArmReverse {
+    animation-name: orbitCcw;
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+  }
+
+  .scene[data-animated="true"] .orbitCounterReverse {
+    animation-name: orbitCw;
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+  }
+
+  .scene[data-animated="true"] .tvFloat {
+    animation: tvHover 5.6s ease-in-out infinite;
+  }
+
+  .scene[data-animated="true"] .tvShadow {
+    animation: shadowSync 5.6s ease-in-out infinite;
+  }
+
+  .scene[data-animated="true"] .backdropBlob {
+    animation: blobBreathe 8.5s ease-in-out infinite;
+  }
+
+  .scene[data-animated="true"] .sunFloat {
+    animation: sunOrbitDrift 7.4s ease-in-out infinite;
+  }
+
+  .scene[data-animated="true"] .burstRays {
+    animation: raysPulse 3.4s ease-in-out infinite;
+  }
+
+  .scene[data-animated="true"] .antennaWiggle {
+    animation: antennaBounce 4.8s ease-in-out infinite;
+  }
+
+  .scene[data-animated="true"] .screenClouds {
+    animation: cloudDrift 7.2s ease-in-out infinite;
+  }
+
+  .scene[data-animated="true"] .rocketFlight {
+    animation: rocketSwoop 5.2s ease-in-out infinite;
+  }
+
+  .scene[data-animated="true"] .rocketFlame {
+    animation: flameFlicker 0.52s ease-in-out infinite;
+  }
+
+  .scene[data-animated="true"] .swirlFloat {
+    animation: swirlDance 6.2s ease-in-out infinite;
+  }
+
+  .scene[data-animated="true"] .starSpinSlow {
+    animation: starTwinkle 4.2s ease-in-out infinite;
+  }
+
+  .scene[data-animated="true"] .starSpinFast {
+    animation: starTwinkle 3.4s ease-in-out 0.9s infinite;
+  }
+
+  .scene[data-animated="true"] .sparklePulse {
+    animation: sparkleBeat 2.8s ease-in-out infinite;
+  }
+}
+
+@keyframes orbitCw {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes orbitCcw {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(-360deg); }
+}
+
+@keyframes tvHover {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -6px, 0); }
+}
+
+@keyframes shadowSync {
+  0%, 100% { transform: scaleX(1); opacity: 1; }
+  50% { transform: scaleX(0.95); opacity: 0.82; }
+}
+
+@keyframes blobBreathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.028); }
+}
+
+@keyframes sunOrbitDrift {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  25% { transform: translate3d(12px, -10px, 0) scale(1.04); }
+  50% { transform: translate3d(18px, 6px, 0) scale(1.01); }
+  75% { transform: translate3d(4px, 12px, 0) scale(0.98); }
+}
+
+@keyframes raysPulse {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); opacity: 1; }
+  50% { transform: translate3d(-8px, -10px, 0) scale(1.1); opacity: 0.78; }
+}
+
+@keyframes antennaBounce {
+  0%, 100% { transform: rotate(0deg); }
+  35% { transform: rotate(-3.5deg); }
+  70% { transform: rotate(2.5deg); }
+}
+
+@keyframes cloudDrift {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(5px, -2px, 0); }
+}
+
+@keyframes rocketSwoop {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  25% { transform: translate3d(16px, -28px, 0) rotate(-6deg); }
+  50% { transform: translate3d(26px, -10px, 0) rotate(5deg); }
+  75% { transform: translate3d(8px, 14px, 0) rotate(2deg); }
+}
+
+@keyframes flameFlicker {
+  0%, 100% { transform: scaleY(1) scaleX(1); opacity: 1; }
+  50% { transform: scaleY(1.22) scaleX(0.9); opacity: 0.84; }
+}
+
+@keyframes swirlDance {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  25% { transform: translate3d(-12px, -14px, 0) rotate(-14deg); }
+  50% { transform: translate3d(4px, -22px, 0) rotate(12deg); }
+  75% { transform: translate3d(12px, -6px, 0) rotate(16deg); }
+}
+
+@keyframes starTwinkle {
+  0%, 100% { transform: rotate(0deg) scale(1); opacity: 1; }
+  50% { transform: rotate(22deg) scale(1.18); opacity: 0.85; }
+}
+
+@keyframes sparkleBeat {
+  0%, 100% { transform: rotate(0deg) scale(1); opacity: 1; }
+  50% { transform: rotate(45deg) scale(0.72); opacity: 0.65; }
+}
+
+@keyframes twinkle {
+  50% { transform: rotate(35deg) scale(0.68); opacity: 0.55; }
+}
+
+@keyframes drift {
+  50% { transform: translate(6px, -10px); }
+}
+
+:global(html[data-theme="dark"]:not([data-admin-route="true"])) .cloudBlobShape {
+  fill: rgba(56, 189, 248, 0.14);
+}
+
+:global(html[data-theme="dark"]:not([data-admin-route="true"])) .groundShadowShape {
+  fill: rgba(2, 6, 23, 0.58);
+}
+
+:global(html[data-theme="dark"]:not([data-admin-route="true"])) .tvDarkStroke {
+  stroke: #7ec7ef;
+}
+
+:global(html[data-theme="dark"]:not([data-admin-route="true"])) .tvBezelFill {
+  fill: #1b3c64;
+}
+
+:global(html[data-theme="dark"]:not([data-admin-route="true"])) .birthday .artwork,
+:global(html[data-theme="dark"]:not([data-admin-route="true"])) .art .artwork {
+  filter: drop-shadow(0 12px 26px rgba(0, 0, 0, 0.45));
+}
