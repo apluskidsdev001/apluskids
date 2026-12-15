@@ -103,6 +103,7 @@ export class VegetationSystem {
   private treeShadowTex: THREE.CanvasTexture | null = null;
 
   private treeLodDist = 36;
+  private reducedMotion = false;
   private lodRefreshAccum = 1;
   private lastInstancedTrees = 0;
   private lastBillboardTrees = 0;
@@ -115,7 +116,7 @@ export class VegetationSystem {
 
   constructor(
     vegAssets: Map<VegetationAssetKey, LoadedVegetationAsset>,
-    legacyTreeAsset: LoadedEnvironmentAsset,
+    legacyTreeAsset: LoadedEnvironmentAsset | null,
     trees: PropInstancePlacement[],
     bushes: PropInstancePlacement[],
     vines: VinePlacement[],
@@ -123,11 +124,12 @@ export class VegetationSystem {
     exclusions: ExclusionZone[],
     portalPos: [number, number, number],
     physics: PhysicsWorld,
+    shadowBoundsRadius = 12,
   ) {
     this.group.name = "VegetationSystem";
     this.treeWindUniforms = createFoliageWindUniforms(0.7, 2.6, 0.11, 140, 180);
 
-    this.buildTrees(vegAssets, legacyTreeAsset, trees, physics);
+    this.buildTrees(vegAssets, legacyTreeAsset, trees, physics, shadowBoundsRadius);
     this.buildBushes(vegAssets, bushes);
     this.buildNaturalFloraClusters(vegAssets, grassSurfaces, exclusions, trees, portalPos);
     this.buildHangingVines(vegAssets, vines);
@@ -135,9 +137,10 @@ export class VegetationSystem {
 
   private buildTrees(
     vegAssets: Map<VegetationAssetKey, LoadedVegetationAsset>,
-    legacyTreeAsset: LoadedEnvironmentAsset,
+    legacyTreeAsset: LoadedEnvironmentAsset | null,
     placements: PropInstancePlacement[],
     physics: PhysicsWorld,
+    shadowBoundsRadius: number,
   ): void {
     const byVariety = new Map<TreeVarietyKey, PropInstancePlacement[]>();
     const defaultCycle: TreeVarietyKey[] = [
@@ -157,7 +160,7 @@ export class VegetationSystem {
 
     // Grounded contact shadow discs under playable-zone trees (1 shared draw call)
     const playableTrees = placements.filter(
-      (p) => Math.abs(p.position[0]) < 12 && p.position[2] > -65,
+      (p) => Math.abs(p.position[0]) < shadowBoundsRadius && p.position[2] > -65,
     );
     if (playableTrees.length > 0) {
       this.treeShadowTex = this.createSoftShadowDiscTexture();
@@ -194,6 +197,7 @@ export class VegetationSystem {
       let bbCenterY = 1.62;
 
       if (variety === "06_Tree_Amber") {
+        if (!legacyTreeAsset) continue;
         geometry = legacyTreeAsset.primaryGeometry;
         baseMat = (
           Array.isArray(legacyTreeAsset.primaryMaterial)
@@ -754,50 +758,48 @@ export class VegetationSystem {
 
   applyQuality(profile: QualityProfile): void {
     this.treeLodDist = profile.treeLodDistance;
-    this.treeWindUniforms.uWindStrength.value = profile.tier === "low" ? 0.5 : 1.0;
+    this.reducedMotion = profile.reducedMotion;
+    const windAmt = profile.reducedMotion ? 0.12 : profile.tier === "low" ? 0.5 : 1.0;
+    this.treeWindUniforms.uWindStrength.value = windAmt;
 
     for (const tb of this.treeBatches) {
       tb.nearMesh.castShadow = profile.shadowsEnabled;
     }
 
+    const isRich = profile.tier === "high" || profile.tier === "ultra";
+    const vegMul = Math.max(0.25, Math.min(1.35, profile.vegetationScale));
+
     for (const fb of this.floraBatches) {
-      let density = 1.0;
+      let baseDensity = 1.0;
       let fadeStart = profile.grassFadeStart;
       let fadeEnd = profile.grassFadeEnd;
 
       if (fb.category === "bush") {
-        density = profile.tier === "high" ? 1.0 : profile.tier === "medium" ? 0.78 : 0.48;
+        baseDensity = isRich ? 1.0 : profile.tier === "medium" ? 0.78 : 0.48;
         fadeStart = profile.bushLodDistance + 12;
         fadeEnd = profile.bushLodDistance + 30;
       } else if (fb.category === "flower") {
-        // High: rich colorful flower clusters; Medium: reduced; Low: minimal (off to keep mobile lean)
-        density = profile.tier === "high" ? 1.0 : profile.tier === "medium" ? 0.45 : 0.0;
+        baseDensity = isRich ? 1.0 : profile.tier === "medium" ? 0.45 : 0.0;
       } else if (fb.category === "mushroom") {
-        density = profile.tier === "high" ? 1.0 : profile.tier === "medium" ? 0.48 : 0.0;
+        baseDensity = isRich ? 1.0 : profile.tier === "medium" ? 0.48 : 0.0;
       } else if (fb.category === "plant") {
         const isLight = fb.key === "Plant_Grass_Tuft" || fb.key === "Plant_Broadleaf";
-        density =
-          profile.tier === "high"
-            ? 1.0
-            : profile.tier === "medium"
-              ? 0.5
-              : isLight
-                ? 0.25
-                : 0.0;
+        baseDensity = isRich ? 1.0 : profile.tier === "medium" ? 0.52 : isLight ? 0.25 : 0.0;
       } else if (fb.category === "vine") {
-        density = profile.tier === "high" ? 1.0 : profile.tier === "medium" ? 0.65 : 0.3;
-        fadeStart = profile.tier === "high" ? 42 : profile.tier === "medium" ? 28 : 18;
-        fadeEnd = profile.tier === "high" ? 70 : profile.tier === "medium" ? 48 : 30;
+        baseDensity = isRich ? 1.0 : profile.tier === "medium" ? 0.65 : 0.3;
+        fadeStart = isRich ? 42 : profile.tier === "medium" ? 28 : 18;
+        fadeEnd = isRich ? 70 : profile.tier === "medium" ? 48 : 30;
       }
 
-      fb.activeCount = Math.floor(fb.totalCount * density);
+      const density = Math.min(1.0, baseDensity * (fb.category === "bush" ? Math.min(1.0, vegMul + 0.15) : vegMul));
+      fb.activeCount = Math.min(fb.totalCount, Math.floor(fb.totalCount * density));
       fb.mesh.count = fb.activeCount;
       fb.mesh.visible = fb.activeCount > 0;
-      fb.uniforms.uWindStrength.value = profile.tier === "low" ? 0.5 : 1.0;
+      fb.uniforms.uWindStrength.value = windAmt;
       fb.uniforms.uFadeStart.value = fadeStart;
       fb.uniforms.uFadeEnd.value = fadeEnd;
       fb.uniforms.uPlayerBend.value =
-        profile.grassPlayerBend && (fb.category === "flower" || fb.category === "plant")
+        profile.grassPlayerBend && !profile.reducedMotion && (fb.category === "flower" || fb.category === "plant")
           ? 1.0
           : 0.0;
     }
@@ -825,10 +827,11 @@ export class VegetationSystem {
   }
 
   update(dt: number, cameraPos: THREE.Vector3, playerFeetPos: THREE.Vector3): void {
-    this.treeWindUniforms.uTime.value += dt;
+    const timeStep = this.reducedMotion ? dt * 0.14 : dt;
+    this.treeWindUniforms.uTime.value += timeStep;
     for (let i = 0; i < this.floraBatches.length; i++) {
       const u = this.floraBatches[i].uniforms;
-      u.uTime.value += dt;
+      u.uTime.value += timeStep;
       u.uPlayerPos.value.set(playerFeetPos.x, playerFeetPos.y + 0.22, playerFeetPos.z);
     }
 

@@ -1,0 +1,64 @@
+[
+  {
+    "name": "Elder_Rowan",
+    "triangles": 20000,
+    "glb_vertices": 13298,
+    "bytes": 3853276,
+    "bones": 16,
+    "texture_dimensions": [
+      2048,
+      2048
+    ],
+    "animations": [
+      {
+        "name": "Interact",
+        "max_sampled_delta_m": 0.5893
+      },
+      {
+        "name": "Wave",
+        "max_sampled_delta_m": 0.9988
+      },
+      {
+        "name": "Talk",
+        "max_sampled_delta_m": 0.5714
+      },
+      {
+        "name": "Walk",
+        "max_sampled_delta_m": 0.4974
+      },
+      {
+        "name": "Idle",
+        "max_sampled_delta_m": 0.0357
+      }
+    ]
+  },
+  {
+    "name": "Lumi",
+    "triangles": 12000,
+    "glb_vertices": 7086,
+    "bytes": 2815112,
+    "bones": 7,
+    "texture_dimensions": [
+      2048,
+      2048
+    ],
+    "animations": [
+      {
+        "name": "Excited",
+        "max_sampled_delta_m": 0.1853
+      },
+      {
+        "name": "Talk",
+        "max_sampled_delta_m": 0.0932
+      },
+      {
+        "name": "Fly",
+        "max_sampled_delta_m": 0.088
+      },
+      {
+        "name": "Hover",
+        "max_sampled_delta_m": 0.0892
+      }
+    ]
+  }
+]

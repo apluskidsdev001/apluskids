@@ -1,0 +1,594 @@
+[
+  {
+    "file": "Ancient_Magical_Lantern.glb",
+    "triangles": 8000,
+    "gpu_vertices": 6306,
+    "draw_primitives": 1,
+    "embedded_images": 2,
+    "bytes": 379368,
+    "dimensions_m_xyz_gltf": [
+      0.2853,
+      0.5202,
+      0.2754
+    ],
+    "nodes": [
+      "Lantern_Sample_Mesh",
+      "AssetRoot"
+    ],
+    "bounds_min_blender": [
+      -0.14282360672950745,
+      -0.13780507445335388,
+      0.0
+    ],
+    "bounds_max_blender": [
+      0.14250759780406952,
+      0.13759426772594452,
+      0.5201665759086609
+    ],
+    "textures": [
+      {
+        "name": "Image_0",
+        "resolution": [
+          1024,
+          1024
+        ]
+      },
+      {
+        "name": "Lantern_Crystal_Emissive",
+        "resolution": [
+          512,
+          512
+        ]
+      }
+    ]
+  },
+  {
+    "file": "Ancient_Magical_Lantern_Interactive.glb",
+    "triangles": 2626,
+    "gpu_vertices": 5320,
+    "draw_primitives": 14,
+    "embedded_images": 3,
+    "bytes": 343004,
+    "dimensions_m_xyz_gltf": [
+      0.2919,
+      0.5178,
+      0.2919
+    ],
+    "nodes": [
+      "Body",
+      "Crystal",
+      "Handle",
+      "Lid",
+      "AssetRoot"
+    ],
+    "bounds_min_blender": [
+      -0.14597296714782715,
+      -0.14597296714782715,
+      0.012000000104308128
+    ],
+    "bounds_max_blender": [
+      0.14597296714782715,
+      0.14597296714782715,
+      0.5297743678092957
+    ],
+    "textures": [
+      {
+        "name": "bronze",
+        "resolution": [
+          512,
+          512
+        ]
+      },
+      {
+        "name": "gold",
+        "resolution": [
+          512,
+          512
+        ]
+      },
+      {
+        "name": "iron",
+        "resolution": [
+          512,
+          512
+        ]
+      }
+    ],
+    "interaction_check": "Crystal separate; handle inherits lid movement."
+  },
+  {
+    "file": "Ancient_Magical_Lantern_LOD1.glb",
+    "triangles": 3360,
+    "gpu_vertices": 3354,
+    "draw_primitives": 1,
+    "embedded_images": 2,
+    "bytes": 257084,
+    "dimensions_m_xyz_gltf": [
+      0.2859,
+      0.5201,
+      0.2754
+    ],
+    "nodes": [
+      "Lantern_LOD1_Mesh",
+      "AssetRoot"
+    ],
+    "bounds_min_blender": [
+      -0.14308065176010132,
+      -0.13780507445335388,
+      -6.746553117409348e-05
+    ],
+    "bounds_max_blender": [
+      0.14283357560634613,
+      0.13759426772594452,
+      0.5200682878494263
+    ],
+    "textures": [
+      {
+        "name": "Image_0",
+        "resolution": [
+          1024,
+          1024
+        ]
+      },
+      {
+        "name": "Lantern_Crystal_Emissive",
+        "resolution": [
+          512,
+          512
+        ]
+      }
+    ]
+  },
+  {
+    "file": "Ancient_Map.glb",
+    "triangles": 2448,
+    "gpu_vertices": 4896,
+    "draw_primitives": 4,
+    "embedded_images": 4,
+    "bytes": 616852,
+    "dimensions_m_xyz_gltf": [
+      0.5121,
+      0.0421,
+      0.381
+    ],
+    "nodes": [
+      "Map",
+      "Rollers",
+      "AssetRoot"
+    ],
+    "bounds_min_blender": [
+      -0.256070077419281,
+      -0.19049999117851257,
+      0.009865952655673027
+    ],
+    "bounds_max_blender": [
+      0.256070077419281,
+      0.19049999117851257,
+      0.0519709587097168
+    ],
+    "textures": [
+      {
+        "name": "bronze",
+        "resolution": [
+          512,
+          512
+        ]
+      },
+      {
+        "name": "map",
+        "resolution": [
+          1024,
+          1024
+        ]
+      },
+      {
+        "name": "parchment",
+        "resolution": [
+          512,
+          512
+        ]
+      },
+      {
+        "name": "wood",
+        "resolution": [
+          512,
+          512
+        ]
+      }
+    ]
+  },
+  {
+    "file": "Lantern_Fragment_01.glb",
+    "triangles": 148,
+    "gpu_vertices": 342,
+    "draw_primitives": 4,
+    "embedded_images": 1,
+    "bytes": 74452,
+    "dimensions_m_xyz_gltf": [
+      0.0957,
+      0.1461,
+      0.0822
+    ],
+    "nodes": [
+      "Fragment",
+      "AssetRoot"
+    ],
+    "bounds_min_blender": [
+      -0.043625328689813614,
+      -0.034433092921972275,
+      0.0040604667738080025
+    ],
+    "bounds_max_blender": [
+      0.052044376730918884,
+      0.04777992144227028,
+      0.15017300844192505
+    ],
+    "textures": [
+      {
+        "name": "bronze",
+        "resolution": [
+          512,
+          512
+        ]
+      }
+    ]
+  },
+  {
+    "file": "Lantern_Fragment_02.glb",
+    "triangles": 132,
+    "gpu_vertices": 302,
+    "draw_primitives": 4,
+    "embedded_images": 1,
+    "bytes": 73068,
+    "dimensions_m_xyz_gltf": [
+      0.0954,
+      0.1288,
+      0.0871
+    ],
+    "nodes": [
+      "Fragment",
+      "AssetRoot"
+    ],
+    "bounds_min_blender": [
+      -0.04737287014722824,
+      -0.039241038262844086,
+      0.0035168102476745844
+    ],
+    "bounds_max_blender": [
+      0.047985002398490906,
+      0.04784952104091644,
+      0.13228754699230194
+    ],
+    "textures": [
+      {
+        "name": "bronze",
+        "resolution": [
+          512,
+          512
+        ]
+      }
+    ]
+  },
+  {
+    "file": "Lantern_Fragment_03.glb",
+    "triangles": 148,
+    "gpu_vertices": 342,
+    "draw_primitives": 4,
+    "embedded_images": 1,
+    "bytes": 74448,
+    "dimensions_m_xyz_gltf": [
+      0.0976,
+      0.1754,
+      0.0787
+    ],
+    "nodes": [
+      "Fragment",
+      "AssetRoot"
+    ],
+    "bounds_min_blender": [
+      -0.04522667080163956,
+      -0.030858714133501053,
+      0.0015992603730410337
+    ],
+    "bounds_max_blender": [
+      0.05238770321011543,
+      0.04787975922226906,
+      0.1769525110721588
+    ],
+    "textures": [
+      {
+        "name": "bronze",
+        "resolution": [
+          512,
+          512
+        ]
+      }
+    ]
+  },
+  {
+    "file": "Repair_Iron_Fittings.glb",
+    "triangles": 392,
+    "gpu_vertices": 812,
+    "draw_primitives": 1,
+    "embedded_images": 1,
+    "bytes": 64452,
+    "dimensions_m_xyz_gltf": [
+      0.193,
+      0.0455,
+      0.1687
+    ],
+    "nodes": [
+      "Hardware",
+      "AssetRoot"
+    ],
+    "bounds_min_blender": [
+      -0.06429576128721237,
+      -0.07699999213218689,
+      0.006499997340142727
+    ],
+    "bounds_max_blender": [
+      0.1287255734205246,
+      0.09165738523006439,
+      0.05201736465096474
+    ],
+    "textures": [
+      {
+        "name": "iron",
+        "resolution": [
+          512,
+          512
+        ]
+      }
+    ]
+  },
+  {
+    "file": "Repair_Lever.glb",
+    "triangles": 420,
+    "gpu_vertices": 780,
+    "draw_primitives": 5,
+    "embedded_images": 4,
+    "bytes": 216580,
+    "dimensions_m_xyz_gltf": [
+      0.46,
+      0.718,
+      0.461
+    ],
+    "nodes": [
+      "Foundation",
+      "Lever",
+      "AssetRoot"
+    ],
+    "bounds_min_blender": [
+      -0.23000000417232513,
+      -0.2809999883174896,
+      0.0
+    ],
+    "bounds_max_blender": [
+      0.23000000417232513,
+      0.18000000715255737,
+      0.7179999947547913
+    ],
+    "textures": [
+      {
+        "name": "bronze",
+        "resolution": [
+          512,
+          512
+        ]
+      },
+      {
+        "name": "iron",
+        "resolution": [
+          512,
+          512
+        ]
+      },
+      {
+        "name": "stone",
+        "resolution": [
+          512,
+          512
+        ]
+      },
+      {
+        "name": "wood",
+        "resolution": [
+          512,
+          512
+        ]
+      }
+    ]
+  },
+  {
+    "file": "Repair_Plank.glb",
+    "triangles": 152,
+    "gpu_vertices": 302,
+    "draw_primitives": 2,
+    "embedded_images": 1,
+    "bytes": 50516,
+    "dimensions_m_xyz_gltf": [
+      0.6698,
+      0.0538,
+      0.135
+    ],
+    "nodes": [
+      "Board",
+      "AssetRoot"
+    ],
+    "bounds_min_blender": [
+      -0.33500000834465027,
+      -0.06750000268220901,
+      0.0022018474992364645
+    ],
+    "bounds_max_blender": [
+      0.3348332345485687,
+      0.06750000268220901,
+      0.0559999980032444
+    ],
+    "textures": [
+      {
+        "name": "wood",
+        "resolution": [
+          512,
+          512
+        ]
+      }
+    ]
+  },
+  {
+    "file": "Repair_Rope_Coil.glb",
+    "triangles": 2020,
+    "gpu_vertices": 4028,
+    "draw_primitives": 1,
+    "embedded_images": 1,
+    "bytes": 193496,
+    "dimensions_m_xyz_gltf": [
+      0.3502,
+      0.1425,
+      0.3216
+    ],
+    "nodes": [
+      "Coil",
+      "AssetRoot"
+    ],
+    "bounds_min_blender": [
+      -0.13699999451637268,
+      -0.12809808552265167,
+      -0.011248487047851086
+    ],
+    "bounds_max_blender": [
+      0.21318775415420532,
+      0.19351454079151154,
+      0.13124848902225494
+    ],
+    "textures": [
+      {
+        "name": "rope",
+        "resolution": [
+          512,
+          512
+        ]
+      }
+    ]
+  },
+  {
+    "file": "Repair_Wood_Bundle.glb",
+    "triangles": 1460,
+    "gpu_vertices": 2810,
+    "draw_primitives": 2,
+    "embedded_images": 2,
+    "bytes": 189796,
+    "dimensions_m_xyz_gltf": [
+      0.7219,
+      0.1795,
+      0.3035
+    ],
+    "nodes": [
+      "Bindings",
+      "WoodBundle",
+      "AssetRoot"
+    ],
+    "bounds_min_blender": [
+      -0.38605326414108276,
+      -0.15174928307533264,
+      -0.01474927831441164
+    ],
+    "bounds_max_blender": [
+      0.33587685227394104,
+      0.15174928307533264,
+      0.16474927961826324
+    ],
+    "textures": [
+      {
+        "name": "rope",
+        "resolution": [
+          512,
+          512
+        ]
+      },
+      {
+        "name": "wood",
+        "resolution": [
+          512,
+          512
+        ]
+      }
+    ]
+  },
+  {
+    "file": "Shrine_Puzzle_Mechanism.glb",
+    "triangles": 6340,
+    "gpu_vertices": 11286,
+    "draw_primitives": 24,
+    "embedded_images": 6,
+    "bytes": 719364,
+    "dimensions_m_xyz_gltf": [
+      1.3909,
+      1.2611,
+      1.3909
+    ],
+    "nodes": [
+      "Pedestal",
+      "Ring_Inner",
+      "Ring_Middle",
+      "Ring_Outer",
+      "Socket_Crystal",
+      "AssetRoot"
+    ],
+    "bounds_min_blender": [
+      -0.6954665780067444,
+      -0.6954665780067444,
+      0.017999999225139618
+    ],
+    "bounds_max_blender": [
+      0.6954665780067444,
+      0.6954665780067444,
+      1.2791270017623901
+    ],
+    "textures": [
+      {
+        "name": "bronze",
+        "resolution": [
+          512,
+          512
+        ]
+      },
+      {
+        "name": "gold",
+        "resolution": [
+          512,
+          512
+        ]
+      },
+      {
+        "name": "iron",
+        "resolution": [
+          512,
+          512
+        ]
+      },
+      {
+        "name": "moss",
+        "resolution": [
+          512,
+          512
+        ]
+      },
+      {
+        "name": "stone",
+        "resolution": [
+          512,
+          512
+        ]
+      },
+      {
+        "name": "stone_light",
+        "resolution": [
+          512,
+          512
+        ]
+      }
+    ],
+    "interaction_check": "Outer ring rotated independently; other meshes unchanged"
+  }
+]

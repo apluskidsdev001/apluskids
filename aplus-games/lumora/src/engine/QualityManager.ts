@@ -1,8 +1,13 @@
-import type { QualityPreset, ResolvedQuality } from "../types/game";
+import type {
+  GraphicsAdvancedSettings,
+  QualityPreset,
+  ResolvedQuality,
+} from "../types/game";
 
 export interface QualityProfile {
   tier: ResolvedQuality;
   maxPixelRatio: number;
+  renderScale: number;
   shadowsEnabled: boolean;
   shadowMapSize: number;
   shadowFrustumHalf: number;
@@ -10,10 +15,21 @@ export interface QualityProfile {
   bloomStrength: number;
   bloomRadius: number;
   bloomThreshold: number;
+  dofEnabled: boolean;
+  dofStrength: number;
+  colorGradeStrength: number;
+  vignetteStrength: number;
+  motionBlurEnabled: boolean;
+  reducedMotion: boolean;
+  fogEnabled: boolean;
+  mistSheetsEnabled: boolean;
+  chimneySmokeEnabled: boolean;
   envReflections: boolean;
+  envIntensity: number;
   terrainDetailStrength: number;
   ambientOcclusionStrength: number;
   grassDensity: number;
+  vegetationScale: number;
   flowerDensity: number;
   grassFadeStart: number;
   grassFadeEnd: number;
@@ -23,19 +39,29 @@ export interface QualityProfile {
   pollenCount: number;
   fallingLeaves: number;
   birds: number;
+  wildlifeBluebirds: number;
+  wildlifeButterflies: number;
+  wildlifeDeer: number;
+  wildlifeRabbits: number;
+  wildlifeSquirrels: number;
+  wildlifeOwl: number;
+  wildlifeUseNearLod: boolean;
   sunbeams: number;
   waterQuality: "simple" | "stylized" | "rich";
   cloudClusters: number;
   treeLodDistance: number;
   bushLodDistance: number;
+  viewDistanceScale: number;
   fogScale: number;
   portalSparkles: number;
+  dynamicLampLights: number;
 }
 
-const PROFILES: Record<ResolvedQuality, QualityProfile> = {
+const BASE_PROFILES: Record<ResolvedQuality, QualityProfile> = {
   low: {
     tier: "low",
     maxPixelRatio: 1.0,
+    renderScale: 0.9,
     shadowsEnabled: false,
     shadowMapSize: 512,
     shadowFrustumHalf: 15,
@@ -43,94 +69,243 @@ const PROFILES: Record<ResolvedQuality, QualityProfile> = {
     bloomStrength: 0,
     bloomRadius: 0,
     bloomThreshold: 1.2,
+    dofEnabled: false,
+    dofStrength: 0,
+    colorGradeStrength: 0.0,
+    vignetteStrength: 0.0,
+    motionBlurEnabled: false,
+    reducedMotion: false,
+    fogEnabled: true,
+    mistSheetsEnabled: false,
+    chimneySmokeEnabled: false,
     envReflections: false,
-    terrainDetailStrength: 0.25,
-    ambientOcclusionStrength: 0.15,
-    grassDensity: 0.14,
+    envIntensity: 0,
+    terrainDetailStrength: 0.3,
+    ambientOcclusionStrength: 0.2,
+    grassDensity: 0.16,
+    vegetationScale: 0.42,
     flowerDensity: 0,
-    grassFadeStart: 14,
-    grassFadeEnd: 24,
+    grassFadeStart: 15,
+    grassFadeEnd: 26,
     grassPlayerBend: false,
     butterflies: 0,
     fireflies: 12,
-    pollenCount: 16,
+    pollenCount: 12,
     fallingLeaves: 0,
     birds: 0,
+    wildlifeBluebirds: 0,
+    wildlifeButterflies: 0,
+    wildlifeDeer: 0,
+    wildlifeRabbits: 0,
+    wildlifeSquirrels: 0,
+    wildlifeOwl: 0,
+    wildlifeUseNearLod: false,
     sunbeams: 0,
     waterQuality: "simple",
     cloudClusters: 8,
-    treeLodDistance: 17,
-    bushLodDistance: 16,
+    treeLodDistance: 18,
+    bushLodDistance: 18,
+    viewDistanceScale: 0.78,
     fogScale: 0.85,
     portalSparkles: 16,
+    dynamicLampLights: 0,
   },
   medium: {
     tier: "medium",
-    maxPixelRatio: 1.5,
+    maxPixelRatio: 1.45,
+    renderScale: 1.0,
     shadowsEnabled: true,
     shadowMapSize: 1024,
-    shadowFrustumHalf: 17,
+    shadowFrustumHalf: 20,
     bloomEnabled: true,
     bloomStrength: 0.22,
     bloomRadius: 0.45,
-    bloomThreshold: 1.12,
+    bloomThreshold: 1.1,
+    dofEnabled: false,
+    dofStrength: 0,
+    colorGradeStrength: 0.35,
+    vignetteStrength: 0.14,
+    motionBlurEnabled: false,
+    reducedMotion: false,
+    fogEnabled: true,
+    mistSheetsEnabled: true,
+    chimneySmokeEnabled: false,
     envReflections: false,
-    terrainDetailStrength: 0.72,
-    ambientOcclusionStrength: 0.55,
-    grassDensity: 0.5,
+    envIntensity: 0.15,
+    terrainDetailStrength: 0.76,
+    ambientOcclusionStrength: 0.58,
+    grassDensity: 0.54,
+    vegetationScale: 0.78,
     flowerDensity: 0,
-    grassFadeStart: 22,
-    grassFadeEnd: 38,
+    grassFadeStart: 24,
+    grassFadeEnd: 44,
     grassPlayerBend: false,
-    butterflies: 10,
+    butterflies: 8,
     fireflies: 34,
     pollenCount: 38,
-    fallingLeaves: 24,
-    birds: 5,
+    fallingLeaves: 20,
+    birds: 4,
+    wildlifeBluebirds: 2,
+    wildlifeButterflies: 3,
+    wildlifeDeer: 1,
+    wildlifeRabbits: 1,
+    wildlifeSquirrels: 1,
+    wildlifeOwl: 1,
+    wildlifeUseNearLod: false,
     sunbeams: 3,
     waterQuality: "stylized",
     cloudClusters: 14,
     treeLodDistance: 34,
-    bushLodDistance: 26,
+    bushLodDistance: 28,
+    viewDistanceScale: 1.0,
     fogScale: 1.0,
     portalSparkles: 32,
+    dynamicLampLights: 2,
   },
+  // HIGH: Full living-world experience — DOF, bloom, layered mist, fog, wind, grass, flowers & wildlife all ON!
   high: {
     tier: "high",
-    maxPixelRatio: 2.0,
+    maxPixelRatio: 1.85,
+    renderScale: 1.0,
     shadowsEnabled: true,
     shadowMapSize: 2048,
-    shadowFrustumHalf: 19,
+    shadowFrustumHalf: 24,
     bloomEnabled: true,
-    bloomStrength: 0.32,
+    bloomStrength: 0.3,
     bloomRadius: 0.52,
-    bloomThreshold: 1.08,
+    bloomThreshold: 1.04,
+    dofEnabled: true,
+    dofStrength: 0.28,
+    colorGradeStrength: 0.65,
+    vignetteStrength: 0.2,
+    motionBlurEnabled: false,
+    reducedMotion: false,
+    fogEnabled: true,
+    mistSheetsEnabled: true,
+    chimneySmokeEnabled: true,
     envReflections: true,
+    envIntensity: 0.34,
     terrainDetailStrength: 1.0,
-    ambientOcclusionStrength: 1.0,
-    grassDensity: 1.0,
+    ambientOcclusionStrength: 0.92,
+    grassDensity: 0.96,
+    vegetationScale: 1.05,
     flowerDensity: 0,
-    grassFadeStart: 30,
-    grassFadeEnd: 56,
+    grassFadeStart: 32,
+    grassFadeEnd: 60,
     grassPlayerBend: true,
-    butterflies: 22,
-    fireflies: 64,
-    pollenCount: 72,
-    fallingLeaves: 54,
-    birds: 9,
+    butterflies: 18,
+    fireflies: 62,
+    pollenCount: 74,
+    fallingLeaves: 48,
+    birds: 7,
+    wildlifeBluebirds: 3,
+    wildlifeButterflies: 5,
+    wildlifeDeer: 2,
+    wildlifeRabbits: 2,
+    wildlifeSquirrels: 2,
+    wildlifeOwl: 1,
+    wildlifeUseNearLod: true,
     sunbeams: 6,
     waterQuality: "rich",
-    cloudClusters: 20,
-    treeLodDistance: 54,
+    cloudClusters: 18,
+    treeLodDistance: 48,
     bushLodDistance: 40,
-    fogScale: 1.15,
+    viewDistanceScale: 1.15,
+    fogScale: 1.1,
     portalSparkles: 48,
+    dynamicLampLights: 4,
+  },
+  // ULTRA: Real-look flagship graphics — rich shadows, warm dawn IBL, full mist, smoke, lush meadows, bokeh DOF & full ecosystem!
+  ultra: {
+    tier: "ultra",
+    maxPixelRatio: 2.0,
+    renderScale: 1.12,
+    shadowsEnabled: true,
+    shadowMapSize: 2048,
+    shadowFrustumHalf: 30,
+    bloomEnabled: true,
+    bloomStrength: 0.36,
+    bloomRadius: 0.58,
+    bloomThreshold: 0.98,
+    dofEnabled: true,
+    dofStrength: 0.38,
+    colorGradeStrength: 1.0,
+    vignetteStrength: 0.28,
+    motionBlurEnabled: false,
+    reducedMotion: false,
+    fogEnabled: true,
+    mistSheetsEnabled: true,
+    chimneySmokeEnabled: true,
+    envReflections: true,
+    envIntensity: 0.48,
+    terrainDetailStrength: 1.15,
+    ambientOcclusionStrength: 1.0,
+    grassDensity: 1.25,
+    vegetationScale: 1.3,
+    flowerDensity: 0,
+    grassFadeStart: 40,
+    grassFadeEnd: 74,
+    grassPlayerBend: true,
+    butterflies: 24,
+    fireflies: 84,
+    pollenCount: 96,
+    fallingLeaves: 68,
+    birds: 10,
+    wildlifeBluebirds: 4,
+    wildlifeButterflies: 7,
+    wildlifeDeer: 2,
+    wildlifeRabbits: 2,
+    wildlifeSquirrels: 2,
+    wildlifeOwl: 1,
+    wildlifeUseNearLod: true,
+    sunbeams: 8,
+    waterQuality: "rich",
+    cloudClusters: 20,
+    treeLodDistance: 66,
+    bushLodDistance: 50,
+    viewDistanceScale: 1.32,
+    fogScale: 1.22,
+    portalSparkles: 56,
+    dynamicLampLights: 6,
   },
 };
+
+export const DEFAULT_GRAPHICS_SETTINGS: GraphicsAdvancedSettings = {
+  renderScale: 1.0,
+  shadowQuality: "auto",
+  vegetationDensity: 1.0,
+  viewDistance: 1.0,
+  fogEnabled: true,
+  bloomEnabled: true,
+  dofEnabled: true,
+  motionBlurEnabled: false,
+  reducedMotion: false,
+};
+
+export function presetDefaultsForGraphics(
+  preset: QualityPreset,
+  existingReducedMotion: boolean,
+): GraphicsAdvancedSettings {
+  const tier: ResolvedQuality = preset === "auto" ? "high" : preset;
+  const p = BASE_PROFILES[tier];
+  return {
+    renderScale: tier === "low" ? 0.9 : tier === "ultra" ? 1.12 : 1.0,
+    shadowQuality: "auto",
+    vegetationDensity:
+      tier === "low" ? 0.55 : tier === "medium" ? 0.85 : tier === "ultra" ? 1.25 : 1.05,
+    viewDistance: tier === "low" ? 0.8 : tier === "ultra" ? 1.28 : 1.05,
+    fogEnabled: p.fogEnabled,
+    bloomEnabled: p.bloomEnabled,
+    dofEnabled: p.dofEnabled,
+    motionBlurEnabled: false, // Always optional, OFF by default
+    reducedMotion: existingReducedMotion,
+  };
+}
 
 export class QualityManager {
   private preset: QualityPreset;
   private resolved: ResolvedQuality;
+  private overrides: GraphicsAdvancedSettings;
   private adaptiveScale = 1.0;
   private fpsSamples = 0;
   private fpsAccum = 0;
@@ -140,9 +315,12 @@ export class QualityManager {
   private upgradeCooldown = 0;
   private onChangeCallback: ((profile: QualityProfile, pixelRatio: number) => void) | null = null;
 
-  constructor(initialPreset: QualityPreset) {
+  constructor(initialPreset: QualityPreset, initialOverrides?: GraphicsAdvancedSettings) {
     this.preset = initialPreset;
     this.resolved = initialPreset === "auto" ? this.detectHardwareTier() : initialPreset;
+    this.overrides = initialOverrides
+      ? { ...initialOverrides }
+      : presetDefaultsForGraphics(this.resolved, false);
   }
 
   private detectHardwareTier(): ResolvedQuality {
@@ -165,13 +343,21 @@ export class QualityManager {
     this.onChangeCallback = cb;
   }
 
-  setPreset(preset: QualityPreset): void {
+  setPreset(preset: QualityPreset, nextOverrides?: GraphicsAdvancedSettings): void {
     this.preset = preset;
     this.adaptiveScale = 1.0;
     this.lowFpsStreak = 0;
     this.highFpsStreak = 0;
     this.upgradeCooldown = 0;
     this.resolved = preset === "auto" ? this.detectHardwareTier() : preset;
+    if (nextOverrides) {
+      this.overrides = { ...nextOverrides };
+    }
+    this.emitChange();
+  }
+
+  setOverrides(nextOverrides: GraphicsAdvancedSettings): void {
+    this.overrides = { ...nextOverrides };
     this.emitChange();
   }
 
@@ -180,18 +366,70 @@ export class QualityManager {
   }
 
   getProfile(): QualityProfile {
-    return PROFILES[this.resolved];
+    const base = BASE_PROFILES[this.resolved];
+    const ov = this.overrides;
+
+    let shadowsEnabled = base.shadowsEnabled;
+    let shadowMapSize = base.shadowMapSize;
+    if (ov.shadowQuality === "off") {
+      shadowsEnabled = false;
+    } else if (ov.shadowQuality === "low") {
+      shadowsEnabled = true;
+      shadowMapSize = 512;
+    } else if (ov.shadowQuality === "medium") {
+      shadowsEnabled = true;
+      shadowMapSize = 1024;
+    } else if (ov.shadowQuality === "high") {
+      shadowsEnabled = true;
+      shadowMapSize = 2048;
+    }
+
+    const vegMul = Math.max(0.25, Math.min(1.35, ov.vegetationDensity));
+    const distMul = Math.max(0.65, Math.min(1.35, ov.viewDistance));
+    const reduced = ov.reducedMotion;
+
+    const autoLow = this.preset === "auto" && base.tier === "low";
+    const autoMed = this.preset === "auto" && base.tier === "medium";
+    const bloomOn = autoLow ? false : ov.bloomEnabled;
+    const dofOn = !reduced && !autoLow && !autoMed && ov.dofEnabled;
+
+    return {
+      ...base,
+      renderScale: Math.max(0.65, Math.min(1.25, ov.renderScale)),
+      shadowsEnabled,
+      shadowMapSize,
+      fogEnabled: ov.fogEnabled,
+      mistSheetsEnabled: ov.fogEnabled && base.mistSheetsEnabled,
+      chimneySmokeEnabled: !reduced && base.chimneySmokeEnabled,
+      bloomEnabled: bloomOn,
+      bloomStrength: bloomOn ? (base.bloomStrength > 0 ? base.bloomStrength : 0.2) : 0,
+      dofEnabled: dofOn,
+      dofStrength: dofOn ? Math.max(0.24, base.dofStrength || 0.28) : 0,
+      motionBlurEnabled: !reduced && ov.motionBlurEnabled,
+      reducedMotion: reduced,
+      grassDensity: Math.min(1.35, base.grassDensity * vegMul),
+      vegetationScale: Math.min(1.35, base.vegetationScale * vegMul),
+      grassFadeStart: base.grassFadeStart * distMul,
+      grassFadeEnd: base.grassFadeEnd * distMul,
+      treeLodDistance: base.treeLodDistance * distMul,
+      bushLodDistance: base.bushLodDistance * distMul,
+      viewDistanceScale: base.viewDistanceScale * distMul,
+      fogScale: base.fogScale * distMul,
+      sunbeams: reduced ? 0 : base.sunbeams,
+      fallingLeaves: reduced ? 0 : Math.round(base.fallingLeaves * vegMul),
+    };
   }
 
   getPixelRatio(): number {
     const nativeDpr = Math.max(1, window.devicePixelRatio || 1);
-    const maxDpr = PROFILES[this.resolved].maxPixelRatio;
-    return Math.max(0.75, Math.min(nativeDpr, maxDpr) * this.adaptiveScale);
+    const maxDpr = BASE_PROFILES[this.resolved].maxPixelRatio;
+    const userScale = Math.max(0.65, Math.min(1.25, this.overrides.renderScale));
+    return Math.max(0.65, Math.min(2.2, Math.min(nativeDpr, maxDpr) * userScale * this.adaptiveScale));
   }
 
   /**
    * Adapts resolution & quality smoothly with hysteresis ONLY when preset === "auto".
-   * Manual Low / Medium / High presets remain strictly locked until the user changes them.
+   * Manual Low / Medium / High / Ultra presets remain strictly locked.
    */
   recordFrame(dtSeconds: number): void {
     if (this.preset !== "auto" || dtSeconds <= 0 || dtSeconds > 0.25) return;
@@ -218,6 +456,10 @@ export class QualityManager {
         this.upgradeCooldown = 10.0;
         if (this.adaptiveScale > 0.8) {
           this.adaptiveScale = Math.max(0.75, this.adaptiveScale - 0.15);
+          this.emitChange();
+        } else if (this.resolved === "ultra") {
+          this.resolved = "high";
+          this.adaptiveScale = 1.0;
           this.emitChange();
         } else if (this.resolved === "high") {
           this.resolved = "medium";

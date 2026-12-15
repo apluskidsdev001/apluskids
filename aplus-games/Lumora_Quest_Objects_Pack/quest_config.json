@@ -1,0 +1,273 @@
+{
+  "units": "meters; glTF Y-up",
+  "notes": "Suggested collider sizes from bounds. Tune physics and puzzle logic in game. Angle degrees are relative to exported node orientation.",
+  "assets": {
+    "Ancient_Magical_Lantern": {
+      "file": "Ancient_Magical_Lantern.glb",
+      "collider_suggestion": {
+        "type": "box",
+        "half_extents_m": [
+          0.1427,
+          0.2601,
+          0.1377
+        ],
+        "center_offset_m": [
+          -0.0002,
+          0.2601,
+          0.0001
+        ],
+        "sensor": false
+      },
+      "lod1": "Ancient_Magical_Lantern_LOD1.glb",
+      "lod_switch_start_m": 5
+    },
+    "Ancient_Magical_Lantern_Interactive": {
+      "file": "Ancient_Magical_Lantern_Interactive.glb",
+      "collider_suggestion": {
+        "type": "box",
+        "half_extents_m": [
+          0.146,
+          0.2589,
+          0.146
+        ],
+        "center_offset_m": [
+          0.0,
+          0.2709,
+          0.0
+        ],
+        "sensor": false
+      },
+      "movable": {
+        "Lid": {
+          "axis": "X",
+          "suggested_open_deg": -75
+        },
+        "Handle": {
+          "axis": "X"
+        },
+        "Crystal": {
+          "action": "visible / lifted / inserted"
+        }
+      }
+    },
+    "Ancient_Magical_Lantern_LOD1": {
+      "file": "Ancient_Magical_Lantern_LOD1.glb",
+      "collider_suggestion": {
+        "type": "box",
+        "half_extents_m": [
+          0.143,
+          0.2601,
+          0.1377
+        ],
+        "center_offset_m": [
+          -0.0001,
+          0.26,
+          0.0001
+        ],
+        "sensor": false
+      }
+    },
+    "Ancient_Map": {
+      "file": "Ancient_Map.glb",
+      "collider_suggestion": {
+        "type": "box",
+        "half_extents_m": [
+          0.2561,
+          0.0211,
+          0.1905
+        ],
+        "center_offset_m": [
+          0.0,
+          0.0309,
+          0.0
+        ],
+        "sensor": true
+      }
+    },
+    "Lantern_Fragment_01": {
+      "file": "Lantern_Fragment_01.glb",
+      "collider_suggestion": {
+        "type": "box",
+        "half_extents_m": [
+          0.0478,
+          0.0731,
+          0.0411
+        ],
+        "center_offset_m": [
+          0.0042,
+          0.0771,
+          -0.0067
+        ],
+        "sensor": true
+      }
+    },
+    "Lantern_Fragment_02": {
+      "file": "Lantern_Fragment_02.glb",
+      "collider_suggestion": {
+        "type": "box",
+        "half_extents_m": [
+          0.0477,
+          0.0644,
+          0.0435
+        ],
+        "center_offset_m": [
+          0.0003,
+          0.0679,
+          -0.0043
+        ],
+        "sensor": true
+      }
+    },
+    "Lantern_Fragment_03": {
+      "file": "Lantern_Fragment_03.glb",
+      "collider_suggestion": {
+        "type": "box",
+        "half_extents_m": [
+          0.0488,
+          0.0877,
+          0.0394
+        ],
+        "center_offset_m": [
+          0.0036,
+          0.0893,
+          -0.0085
+        ],
+        "sensor": true
+      }
+    },
+    "Repair_Iron_Fittings": {
+      "file": "Repair_Iron_Fittings.glb",
+      "collider_suggestion": {
+        "type": "box",
+        "half_extents_m": [
+          0.0965,
+          0.0228,
+          0.0843
+        ],
+        "center_offset_m": [
+          0.0322,
+          0.0293,
+          -0.0073
+        ],
+        "sensor": true
+      }
+    },
+    "Repair_Lever": {
+      "file": "Repair_Lever.glb",
+      "collider_suggestion": {
+        "type": "box",
+        "half_extents_m": [
+          0.23,
+          0.359,
+          0.2305
+        ],
+        "center_offset_m": [
+          0.0,
+          0.359,
+          0.0505
+        ],
+        "sensor": false
+      },
+      "movable": {
+        "Lever": {
+          "axis": "X",
+          "suggested_pull_deg": -35
+        }
+      }
+    },
+    "Repair_Plank": {
+      "file": "Repair_Plank.glb",
+      "collider_suggestion": {
+        "type": "box",
+        "half_extents_m": [
+          0.3349,
+          0.0269,
+          0.0675
+        ],
+        "center_offset_m": [
+          -0.0001,
+          0.0291,
+          0.0
+        ],
+        "sensor": false
+      }
+    },
+    "Repair_Rope_Coil": {
+      "file": "Repair_Rope_Coil.glb",
+      "collider_suggestion": {
+        "type": "box",
+        "half_extents_m": [
+          0.1751,
+          0.0712,
+          0.1608
+        ],
+        "center_offset_m": [
+          0.0381,
+          0.06,
+          -0.0327
+        ],
+        "sensor": true
+      }
+    },
+    "Repair_Wood_Bundle": {
+      "file": "Repair_Wood_Bundle.glb",
+      "collider_suggestion": {
+        "type": "box",
+        "half_extents_m": [
+          0.361,
+          0.0897,
+          0.1517
+        ],
+        "center_offset_m": [
+          -0.0251,
+          0.075,
+          0.0
+        ],
+        "sensor": true
+      }
+    },
+    "Shrine_Puzzle_Mechanism": {
+      "file": "Shrine_Puzzle_Mechanism.glb",
+      "collider_suggestion": {
+        "type": "box",
+        "half_extents_m": [
+          0.6955,
+          0.6306,
+          0.6955
+        ],
+        "center_offset_m": [
+          0.0,
+          0.6486,
+          0.0
+        ],
+        "sensor": false
+      },
+      "movable": {
+        "Ring_Outer": {
+          "axis": "Y",
+          "steps": 12,
+          "step_degrees": 30.0,
+          "target_degrees": -90,
+          "initial_degrees": 30
+        },
+        "Ring_Middle": {
+          "axis": "Y",
+          "steps": 8,
+          "step_degrees": 45.0,
+          "target_degrees": -90,
+          "initial_degrees": 45
+        },
+        "Ring_Inner": {
+          "axis": "Y",
+          "steps": 6,
+          "step_degrees": 60.0,
+          "target_degrees": -90,
+          "initial_degrees": 30
+        },
+        "Socket_Crystal": {
+          "initial_visible": false
+        }
+      }
+    }
+  }
+}

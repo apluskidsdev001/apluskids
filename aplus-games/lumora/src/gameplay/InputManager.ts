@@ -11,6 +11,7 @@ export class InputManager {
   private crouchToggleQueued = false;
   private slideQueued = false;
   private pauseQueued = false;
+  private freeCamToggleQueued = false;
 
   private lookDeltaX = 0;
   private lookDeltaY = 0;
@@ -54,6 +55,9 @@ export class InputManager {
     crouchTogglePressed: false,
     slidePressed: false,
     pausePressed: false,
+    freeCamTogglePressed: false,
+    freeCamUp: false,
+    freeCamDown: false,
     lookDeltaX: 0,
     lookDeltaY: 0,
     lookSource: "none",
@@ -185,6 +189,11 @@ export class InputManager {
     this.interactQueued = true;
   }
 
+  /** Triggers interact without switching desktop UI prompts to touch mode (used by dev test harness). */
+  triggerInteractNeutral(): void {
+    this.interactQueued = true;
+  }
+
   triggerVirtualCrouchOrSlide(): void {
     this.usingTouch = true;
     if (this.joySprint || Math.hypot(this.joyX, this.joyY) > 0.72) {
@@ -244,6 +253,13 @@ export class InputManager {
     this.snapshot.crouchTogglePressed = this.crouchToggleQueued;
     this.snapshot.slidePressed = this.slideQueued;
     this.snapshot.pausePressed = this.pauseQueued;
+    this.snapshot.freeCamTogglePressed = this.freeCamToggleQueued;
+    this.snapshot.freeCamUp = this.keys.has("Space") || this.keys.has("KeyE");
+    this.snapshot.freeCamDown =
+      this.keys.has("ControlLeft") ||
+      this.keys.has("ControlRight") ||
+      this.keys.has("KeyC") ||
+      this.keys.has("KeyQ");
 
     if (this.lockWarmupFrames > 0) {
       this.lockWarmupFrames -= 1;
@@ -265,6 +281,7 @@ export class InputManager {
     this.crouchToggleQueued = false;
     this.slideQueued = false;
     this.pauseQueued = false;
+    this.freeCamToggleQueued = false;
     this.lookDeltaX = 0;
     this.lookDeltaY = 0;
     this.lookSource = "none";
@@ -286,6 +303,7 @@ export class InputManager {
     this.interactQueued = false;
     this.crouchToggleQueued = false;
     this.slideQueued = false;
+    this.freeCamToggleQueued = false;
     this.lookDeltaX = 0;
     this.lookDeltaY = 0;
     this.lookSource = "none";
@@ -326,6 +344,12 @@ export class InputManager {
         event.preventDefault();
         this.pauseQueued = true;
       }
+      return;
+    }
+
+    if (import.meta.env.DEV && event.code === "KeyP" && this.gameplayActive && !event.repeat) {
+      event.preventDefault();
+      this.freeCamToggleQueued = true;
       return;
     }
 
