@@ -1,5 +1,11 @@
 import * as THREE from "three";
 import type { QualityProfile } from "../engine/QualityManager";
+import {
+  SKYWAY_SUNLIT,
+  WILLOWBROOK_TWILIGHT_DAWN,
+  type RegionAtmospherePreset,
+} from "../rendering/AtmospherePresets";
+import { DistantHorizonSystem } from "../rendering/DistantHorizonSystem";
 import type { LevelDefinition } from "../types/game";
 
 interface CloudData {
@@ -7,8 +13,11 @@ interface CloudData {
   baseY: number;
   baseZ: number;
   speed: number;
-  scale: number;
+  scaleX: number;
+  scaleY: number;
+  scaleZ: number;
   rotY: number;
+  wrapSpan: number;
 }
 
 interface SunbeamPlacement {
@@ -24,16 +33,19 @@ export class SkyAndAtmosphere {
   readonly rimLight: THREE.DirectionalLight;
   readonly characterFillLight: THREE.DirectionalLight;
 
+  private readonly preset: RegionAtmospherePreset;
   private readonly skyMesh: THREE.Mesh;
   private readonly skyMaterial: THREE.ShaderMaterial;
   private readonly cloudMesh: THREE.InstancedMesh;
+  private readonly cloudMaterial: THREE.ShaderMaterial;
   private readonly cloudData: CloudData[] = [];
+  private readonly distantHorizon: DistantHorizonSystem | null;
   private readonly sunbeamMeshes: THREE.Mesh[] = [];
   private readonly sunbeamGeo: THREE.CylinderGeometry;
   private readonly sunbeamMat: THREE.ShaderMaterial;
   private readonly maxClouds = 20;
-  private activeCloudCount = 14;
-  private sunOffset = new THREE.Vector3(24, 34, -20);
+  private activeCloudCount = 16;
+  private sunOffset = new THREE.Vector3(-24, 18, -28);
   private envRenderTarget: THREE.WebGLRenderTarget | null = null;
 
   private readonly tmpMat = new THREE.Matrix4();
@@ -48,26 +60,44 @@ export class SkyAndAtmosphere {
     scene: THREE.Scene,
     skyConfig: LevelDefinition["sky"],
     mood: "skyway" | "dawn" = "skyway",
+    atmospherePreset?: RegionAtmospherePreset,
   ) {
     this.mood = mood;
+    this.preset =
+      atmospherePreset ?? (mood === "dawn" ? WILLOWBROOK_TWILIGHT_DAWN : SKYWAY_SUNLIT);
     this.group.name = "SkyAndAtmosphere";
 
-    // Stylized fantasy sky dome with warm golden sunlight scattering & soft cloud haze
-    const sunDir = new THREE.Vector3(...skyConfig.sunDirection).normalize();
-    this.sunOffset.copy(sunDir).multiplyScalar(36);
+    // Visual sunrise direction for sky dome, clouds & horizon scatter
+    const sunDir = new THREE.Vector3(...this.preset.sunDirection).normalize();
+    const moonDir = new THREE.Vector3(...this.preset.moonDirection).normalize();
 
-    const skyGeo = new THREE.SphereGeometry(118, 28, 18);
+    // Keep shadow-casting directional sun slightly elevated (~21° min) to prevent low-angle shadow acne
+    const shadowSunDir = sunDir.clone();
+    if (shadowSunDir.y < 0.36) {
+      shadowSunDir.y = 0.36;
+      shadowSunDir.normalize();
+    }
+    this.sunOffset.copy(shadowSunDir).multiplyScalar(38);
+
+    // 1. Multi-Stop Atmospheric Sky Dome (twilight stars + crescent moon + coral-peach sunrise)
+    const skyGeo = new THREE.SphereGeometry(190, 36, 22);
     this.skyMaterial = new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
       fog: false,
       uniforms: {
-        uZenith: { value: new THREE.Color(skyConfig.zenithColor) },
-        uHorizon: { value: new THREE.Color(skyConfig.horizonColor) },
-        uBottom: { value: new THREE.Color(skyConfig.bottomColor) },
+        uZenith: { value: new THREE.Color(this.preset.zenithColor) },
+        uMidSky: { value: new THREE.Color(this.preset.midSkyColor) },
+        uHorizon: { value: new THREE.Color(this.preset.horizonColor) },
+        uBottom: { value: new THREE.Color(this.preset.bottomColor) },
+        uSunriseGlow: { value: new THREE.Color(this.preset.sunriseGlowColor) },
+        uSunriseStrength: { value: this.preset.sunriseGlowStrength },
         uSunDir: { value: sunDir.clone() },
-        uSunColor: { value: new THREE.Color(mood === "dawn" ? "#ffd29d" : "#fff0be") },
-        uHorizonTint: { value: new THREE.Color(mood === "dawn" ? "#c9a88c" : "#bfd6b8") },
+        uStarsEnabled: { value: this.preset.starsEnabled ? 1.0 : 0.0 },
+        uStarIntensity: { value: this.preset.starIntensity },
+        uMoonEnabled: { value: this.preset.moonEnabled ? 1.0 : 0.0 },
+        uMoonDir: { value: moonDir.clone() },
+        uMoonColor: { value: new THREE.Color(this.preset.moonColor) },
         uTime: { value: 0 },
       },
       vertexShader: `
@@ -80,34 +110,109 @@ export class SkyAndAtmosphere {
       `,
       fragmentShader: `
         uniform vec3 uZenith;
+        uniform vec3 uMidSky;
         uniform vec3 uHorizon;
         uniform vec3 uBottom;
+        uniform vec3 uSunriseGlow;
+        uniform float uSunriseStrength;
         uniform vec3 uSunDir;
-        uniform vec3 uSunColor;
-        uniform vec3 uHorizonTint;
+        uniform float uStarsEnabled;
+        uniform float uStarIntensity;
+        uniform float uMoonEnabled;
+        uniform vec3 uMoonDir;
+        uniform vec3 uMoonColor;
         uniform float uTime;
         varying vec3 vWorldDir;
+
+        vec3 hash33(vec3 p) {
+          p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+          p += dot(p, p.yxz + 33.33);
+          return fract((p.xxy + p.yxx) * p.zyx);
+        }
+
+        float starLayer(vec3 dir, float scale, float threshold, float time) {
+          vec3 p = dir * scale;
+          vec3 cell = floor(p);
+          vec3 rnd = hash33(cell);
+          if (rnd.x < threshold) return 0.0;
+          vec3 starCenter = normalize(cell + 0.5 + (rnd - 0.5) * 0.56);
+          float angDist = length(cross(dir, starCenter)) * scale;
+          float core = smoothstep(0.085, 0.015, angDist);
+          float twinkle = 0.68 + 0.32 * sin(time * (1.3 + rnd.y * 2.5) + rnd.z * 42.0);
+          float brightness = mix(0.45, 1.0, (rnd.x - threshold) / max(0.001, 1.0 - threshold));
+          return core * twinkle * brightness;
+        }
+
         void main() {
           vec3 dir = normalize(vWorldDir);
           float h = dir.y;
-          vec3 col = h >= 0.0
-            ? mix(uHorizon, uZenith, pow(clamp(h, 0.0, 1.0), 0.56))
-            : mix(uHorizon, uBottom, pow(clamp(-h * 1.45, 0.0, 1.0), 0.72));
 
-          // Soft atmospheric horizon mist band (dawn warmth vs sunlit skyway)
-          float horizonBand = exp(-abs(h - 0.02) * 7.5);
-          col = mix(col, uHorizonTint, horizonBand * 0.24);
+          // Rich 4-stop vertical sky gradient: tight twilight horizon band rising rapidly into deep royal navy zenith
+          vec3 col;
+          if (h >= 0.0) {
+            float lowMix = smoothstep(0.0, 0.135, h);
+            float highMix = smoothstep(0.09, 0.52, h);
+            vec3 lower = mix(uHorizon, uMidSky, lowMix);
+            col = mix(lower, uZenith, highMix);
+          } else {
+            col = mix(uHorizon, uBottom, pow(clamp(-h * 1.6, 0.0, 1.0), 0.72));
+          }
 
-          // Warm atmospheric Mie scattering halo around the sun
+          // Directional coral-peach sunrise bloom tightly hugging the left-ahead lower horizon behind the mountains
+          vec3 dirXZ = normalize(vec3(dir.x, 0.0, dir.z) + vec3(1e-5, 0.0, 0.0));
+          vec3 sunXZ = normalize(vec3(uSunDir.x, 0.0, uSunDir.z) + vec3(1e-5, 0.0, 0.0));
+          float sunAz = max(dot(dirXZ, sunXZ), 0.0);
           float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
-          col += uSunColor * pow(sunDot, 7.0) * 0.18;
-          col += vec3(0.95, 0.78, 0.52) * pow(sunDot, 38.0) * 0.26;
-          col += vec3(1.12, 0.98, 0.80) * smoothstep(0.996, 0.999, sunDot) * 0.72;
 
-          // Subtle wispy high-altitude painted cirrus bands
-          float wisp = sin(dir.x * 7.5 + uTime * 0.04) * cos(dir.z * 5.2 - uTime * 0.03);
-          float wispMask = smoothstep(0.18, 0.65, h) * smoothstep(0.92, 0.45, h) * smoothstep(0.28, 0.88, wisp);
-          col = mix(col, uHorizonTint * 0.92, wispMask * 0.15);
+          float horizonRibbon = exp(-abs(h - 0.028) * 14.5);
+          float lowHorizonRibbon = exp(-abs(h - 0.012) * 24.0);
+          float sunriseBand = horizonRibbon * pow(sunAz, 2.3) * uSunriseStrength;
+          float sunriseCore = lowHorizonRibbon * pow(sunAz, 4.5) * uSunriseStrength;
+
+          // Warm coral-peach sunrise ribbon + golden lip without washing out the upper navy sky!
+          col = mix(col, uSunriseGlow, clamp(sunriseBand * 0.84, 0.0, 0.9));
+          col += vec3(1.0, 0.76, 0.48) * sunriseCore * 0.56;
+          col += uSunriseGlow * pow(sunDot, 7.5) * 0.16 * uSunriseStrength;
+
+          // Sunlit daytime sun disc (only for bright skyway preset where stars are off)
+          if (uStarsEnabled < 0.5) {
+            col += vec3(1.08, 0.96, 0.78) * smoothstep(0.995, 0.9988, sunDot) * 0.78;
+          }
+
+          // Twinkling pinpoint starfield across the deep upper twilight sky
+          float moonMask = 1.0;
+          if (uMoonEnabled > 0.5) {
+            vec3 mDir = normalize(uMoonDir);
+            vec3 mRight = normalize(cross(mDir, vec3(0.0, 1.0, 0.0)));
+            vec3 mUp = cross(mRight, mDir);
+            float inFront = step(0.0, dot(dir, mDir));
+            vec2 mp = vec2(dot(dir, mRight), dot(dir, mUp));
+            float mDist = length(mp);
+
+            // Crescent moon silhouette: crisp glowing ivory bottom-right arc, clean dark cutout upper-left
+            float outerR = 0.0245;
+            float cutR = 0.022;
+            vec2 cutOffset = vec2(-0.0098, 0.0082);
+            float outerDisc = smoothstep(outerR + 0.0014, outerR - 0.001, mDist);
+            float cutDisc = smoothstep(cutR + 0.0014, cutR - 0.001, length(mp - cutOffset));
+            float crescent = clamp(outerDisc - cutDisc, 0.0, 1.0) * inFront;
+
+            // Soft pearlescent atmospheric glow halo around the crescent
+            float innerHalo = exp(-mDist * 26.0) * 0.24 * inFront;
+            float outerHalo = exp(-mDist * 8.5) * 0.07 * inFront;
+            col += uMoonColor * (innerHalo + outerHalo);
+            col = mix(col, uMoonColor * 1.45, crescent);
+
+            moonMask = smoothstep(0.03, 0.068, mDist);
+          }
+
+          if (uStarsEnabled > 0.5 && h > 0.10) {
+            float starFade = smoothstep(0.11, 0.26, h) * (1.0 - clamp(sunriseBand * 0.92, 0.0, 0.94)) * moonMask;
+            float s1 = starLayer(dir, 142.0, 0.962, uTime);
+            float s2 = starLayer(dir, 218.0, 0.968, uTime + 11.3) * 0.65;
+            vec3 starCol = mix(vec3(0.84, 0.92, 1.0), vec3(1.0, 0.96, 0.88), fract(dir.x * 19.7 + dir.z * 13.1));
+            col += starCol * (s1 + s2) * starFade * uStarIntensity;
+          }
 
           gl_FragColor = vec4(col, 1.0);
           #include <tonemapping_fragment>
@@ -116,27 +221,35 @@ export class SkyAndAtmosphere {
       `,
     });
     this.skyMesh = new THREE.Mesh(skyGeo, this.skyMaterial);
+    this.skyMesh.name = "AtmosphericSkyDome";
     this.skyMesh.frustumCulled = false;
     this.skyMesh.renderOrder = -100;
     this.group.add(this.skyMesh);
 
-    // Balanced sky + ground hemisphere lighting (moody misty dawn vs bright skyway)
+    // 2. Reusable 3-Layer Distant Mountain & Conifer Ridge Horizon (3 draw calls total)
+    this.distantHorizon = this.preset.distantHorizonEnabled
+      ? new DistantHorizonSystem(this.preset)
+      : null;
+    if (this.distantHorizon) {
+      this.group.add(this.distantHorizon.group);
+    }
+
+    // 3. Warm-vs-Cool Atmospheric Lighting Rig driven by RegionAtmospherePreset
     this.hemiLight = new THREE.HemisphereLight(
-      mood === "dawn" ? "#98c2d6" : "#c6eeff",
-      mood === "dawn" ? "#455e47" : "#7b985f",
-      mood === "dawn" ? 1.12 : 1.12,
+      this.preset.hemiSkyColor,
+      this.preset.hemiGroundColor,
+      this.preset.hemiIntensity,
     );
     this.group.add(this.hemiLight);
 
-    // Warm golden directional sunlight with tight player-following shadow frustum
     this.sunLight = new THREE.DirectionalLight(
-      mood === "dawn" ? "#ffdba8" : "#fff1cc",
-      mood === "dawn" ? 2.02 : 2.25,
+      this.preset.sunLightColor,
+      this.preset.sunLightIntensity,
     );
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.set(1024, 1024);
     this.sunLight.shadow.camera.near = 6;
-    this.sunLight.shadow.camera.far = 88;
+    this.sunLight.shadow.camera.far = 96;
     const d = 17;
     this.sunLight.shadow.camera.left = -d;
     this.sunLight.shadow.camera.right = d;
@@ -147,97 +260,161 @@ export class SkyAndAtmosphere {
     this.group.add(this.sunLight);
     this.group.add(this.sunLight.target);
 
-    // Cool sky rim light for crisp silhouette separation
+    // Cool moonlight / sky rim light from upper-right for cinematic silhouette separation
     this.rimLight = new THREE.DirectionalLight(
-      mood === "dawn" ? "#72b8d4" : "#80d8ff",
-      mood === "dawn" ? 0.52 : 0.58,
+      this.preset.rimLightColor,
+      this.preset.rimLightIntensity,
     );
-    this.rimLight.position.set(-22, 16, 18);
+    this.rimLight.position.set(...this.preset.rimLightDirection);
     this.group.add(this.rimLight);
 
-    // Subtle warm bounce fill from below/front so Kiro stays clearly readable inside tree shadows
+    // Subtle warm bounce fill so Kiro & village details stay clear & readable inside twilight shadows
     this.characterFillLight = new THREE.DirectionalLight(
-      mood === "dawn" ? "#ffd9b5" : "#ffe8c8",
-      mood === "dawn" ? 0.46 : 0.36,
+      this.preset.characterFillColor,
+      this.preset.characterFillIntensity,
     );
-    this.characterFillLight.position.set(10, 6, 20);
+    this.characterFillLight.position.set(10, 8, 22);
     this.group.add(this.characterFillLight);
 
-    // Instanced stylized fluffy painted clouds (1 draw call!)
+    // 4. Instanced Faceted Low-Poly Sunrise-Lit Clouds (1 draw call!)
     const cloudGeo = this.createCloudGeometry();
-    const cloudMat = new THREE.MeshStandardMaterial({
-      color: mood === "dawn" ? "#cfdbe0" : "#ffffff",
-      emissive: mood === "dawn" ? "#8ca8b5" : "#d8f0ff",
-      emissiveIntensity: mood === "dawn" ? 0.18 : 0.14,
-      roughness: 0.94,
-      metalness: 0,
-      flatShading: true,
+    this.cloudMaterial = new THREE.ShaderMaterial({
+      fog: false,
+      uniforms: {
+        uSunDir: { value: sunDir.clone() },
+        uCloudLit: { value: new THREE.Color(this.preset.cloudLitColor) },
+        uCloudShadow: { value: new THREE.Color(this.preset.cloudShadowColor) },
+        uCloudRim: { value: new THREE.Color(this.preset.cloudRimColor) },
+        uHorizonColor: { value: new THREE.Color(this.preset.horizonColor) },
+        uSunriseColor: { value: new THREE.Color(this.preset.sunriseGlowColor) },
+      },
+      vertexShader: `
+        varying vec3 vWorldPos;
+        varying vec3 vLocalPos;
+        void main() {
+          vLocalPos = position;
+          vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uSunDir;
+        uniform vec3 uCloudLit;
+        uniform vec3 uCloudShadow;
+        uniform vec3 uCloudRim;
+        uniform vec3 uHorizonColor;
+        uniform vec3 uSunriseColor;
+        varying vec3 vWorldPos;
+        varying vec3 vLocalPos;
+
+        void main() {
+          // Razor-sharp faceted low-poly normal computed per polygon face
+          vec3 N = normalize(cross(dFdx(vWorldPos), dFdy(vWorldPos)));
+          if (!gl_FrontFacing) N = -N;
+
+          // Bias light slightly forward-left so front-left polyhedral facets glow warm coral-peach
+          // while right/shadowed facets step cleanly into luminous twilight periwinkle-lavender!
+          vec3 L = normalize(vec3(uSunDir.x * 1.25, max(0.18, uSunDir.y * 1.4), uSunDir.z * 0.25 + 0.32));
+          float ndl = dot(N, L);
+
+          // Crisp stylized facet shading across polyhedral cloud faces
+          float sunFace = smoothstep(-0.22, 0.78, ndl);
+          float rimFace = pow(clamp(ndl, 0.0, 1.0), 1.9);
+
+          // Luminous apricot-peach sunrise underbelly bounce + airy lavender top bevel
+          float underLift = clamp(-N.y * 0.5 + 0.32, 0.0, 1.0) * smoothstep(-0.35, 0.65, ndl);
+          float topHighlight = clamp(N.y * 0.45 + 0.55, 0.0, 1.0);
+
+          vec3 shadowSide = mix(uCloudShadow * 0.76, uCloudShadow * 1.18, topHighlight);
+          vec3 col = mix(shadowSide, uCloudLit, sunFace * 0.92);
+          col = mix(col, uCloudRim, clamp(rimFace * 0.55 + underLift * 0.35, 0.0, 0.82));
+
+          // Subtle atmospheric blend for lower accent clouds near horizon glow
+          vec3 viewDir = normalize(vWorldPos - cameraPosition);
+          float lowBlend = 1.0 - smoothstep(0.08, 0.18, viewDir.y);
+          vec3 rawSunXZ = normalize(vec3(uSunDir.x, 0.0, uSunDir.z));
+          float sunSide = pow(max(dot(normalize(vec3(viewDir.x, 0.0, viewDir.z)), rawSunXZ), 0.0), 2.0);
+          vec3 hazeCol = mix(uHorizonColor, uSunriseColor, sunSide * 0.58);
+          col = mix(col, hazeCol, lowBlend * 0.26);
+
+          gl_FragColor = vec4(col, 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }
+      `,
     });
-    this.cloudMesh = new THREE.InstancedMesh(cloudGeo, cloudMat, this.maxClouds);
+    this.cloudMesh = new THREE.InstancedMesh(cloudGeo, this.cloudMaterial, this.maxClouds);
+    this.cloudMesh.name = "FacetedTwilightClouds";
     this.cloudMesh.castShadow = false;
     this.cloudMesh.receiveShadow = false;
     this.cloudMesh.frustumCulled = false;
 
-    const presets: [number, number, number, number, number][] =
+    // Carefully composed sculptural low-poly clouds framing the left sunrise & right crescent moon
+    const presets: [number, number, number, number, number, number, number][] =
       mood === "dawn"
         ? [
-            [-36, 24, -18, 3.2, 0.24],
-            [38, 26, -24, 3.5, 0.2],
-            [-44, 28, -48, 4.0, 0.22],
-            [42, 29, -54, 3.6, 0.26],
-            [-22, 32, -76, 4.4, 0.18],
-            [24, 30, -82, 4.0, 0.2],
-            [-50, 22, -32, 3.4, 0.22],
-            [48, 23, -36, 3.5, 0.19],
-            [0, 34, -92, 4.6, 0.16],
-            [-32, 25, 16, 3.3, 0.22],
-            [30, 24, 18, 3.2, 0.24],
-            [-18, 27, 28, 3.6, 0.2],
-            [22, 26, 32, 3.4, 0.21],
-            [-12, 29, -42, 3.2, 0.25],
-            [16, 27, -28, 3.0, 0.23],
-            [-46, 28, -68, 3.9, 0.18],
-            [46, 28, -72, 3.7, 0.2],
-            [0, 26, -24, 3.4, 0.19],
-            [-20, 31, -60, 3.5, 0.21],
-            [18, 30, -56, 3.3, 0.22],
+            // Hero northern sky clouds (floating cleanly above the layered mountain peaks & framing the moon!)
+            [-21, 25.5, -80, 6.4, 4.1, 4.6, 0.12], // Left-center hero cloud catching peach sunrise!
+            [14, 26.8, -86, 6.2, 4.0, 4.6, 0.11], // Right-center hero cloud (left of crescent moon)
+            [-56, 20.5, -84, 4.6, 2.4, 3.2, 0.14], // Low sunrise accent cloud on far left
+            [-40, 18.8, -78, 3.4, 1.9, 2.5, 0.13], // Small lower puff beneath left hero cloud
+            [62, 22.0, -88, 4.8, 2.6, 3.4, 0.12], // Right horizon accent cloud below moon
+            [-5, 21.0, -94, 3.4, 1.9, 2.6, 0.11], // Mid-distance puff between heroes
+            [38, 19.5, -96, 3.8, 2.1, 2.8, 0.12], // Far right low puff
+            [-74, 27.0, -52, 5.2, 3.2, 4.0, 0.14], // Western twilight flank
+            [74, 28.0, -54, 5.0, 3.1, 3.8, 0.12], // Eastern twilight flank
+            [-68, 25.5, -14, 4.8, 3.0, 3.8, 0.14], // West valley cloud
+            [70, 25.0, -16, 4.8, 3.0, 3.8, 0.14], // East valley cloud
+            [-42, 26.5, 42, 5.0, 3.1, 4.0, 0.12], // South-west sky
+            [40, 27.0, 46, 5.2, 3.2, 4.0, 0.12], // South-east sky
+            [0, 28.5, 64, 5.6, 3.4, 4.2, 0.11], // South backdrop
+            [-32, 27.5, -112, 6.0, 3.6, 4.5, 0.1], // High far-north cloud
+            [28, 28.0, -116, 5.8, 3.5, 4.4, 0.1], // High far-north east cloud
+            [-80, 21.0, 18, 4.5, 2.7, 3.5, 0.14], // West-south accent
+            [82, 21.5, 20, 4.5, 2.7, 3.5, 0.14], // East-south accent
+            [-14, 31.0, -58, 4.0, 2.4, 3.2, 0.13], // High drifting puff
+            [46, 29.0, -34, 4.2, 2.6, 3.3, 0.13], // High east puff
           ]
         : [
-            [-32, 12, -10, 2.4, 0.45],
-            [34, 15, -18, 2.7, 0.35],
-            [-40, 17, -42, 3.1, 0.38],
-            [38, 19, -46, 2.5, 0.48],
-            [-18, 22, -74, 3.5, 0.3],
-            [22, 20, -80, 3.2, 0.34],
-            [-48, 8, -28, 2.3, 0.42],
-            [46, 9, -32, 2.6, 0.32],
-            [0, 25, -94, 3.8, 0.25],
-            [-28, -8, -24, 2.8, 0.36],
-            [28, -7, -38, 2.9, 0.4],
-            [-20, -9, -56, 3.2, 0.3],
-            [26, -6, -64, 2.7, 0.33],
-            [-14, 16, 14, 2.4, 0.44],
-            [18, 14, 16, 2.2, 0.38],
-            [-44, 15, -66, 3.1, 0.28],
-            [44, 16, -70, 2.9, 0.36],
-            [0, -12, -32, 3.6, 0.26],
-            [-12, 19, -48, 2.6, 0.31],
-            [14, 18, -32, 2.4, 0.39],
+            [-32, 12, -10, 2.4, 2.0, 2.2, 0.45],
+            [34, 15, -18, 2.7, 2.2, 2.4, 0.35],
+            [-40, 17, -42, 3.1, 2.4, 2.7, 0.38],
+            [38, 19, -46, 2.5, 2.0, 2.2, 0.48],
+            [-18, 22, -74, 3.5, 2.8, 3.0, 0.3],
+            [22, 20, -80, 3.2, 2.6, 2.8, 0.34],
+            [-48, 8, -28, 2.3, 1.9, 2.0, 0.42],
+            [46, 9, -32, 2.6, 2.1, 2.3, 0.32],
+            [0, 25, -94, 3.8, 3.0, 3.2, 0.25],
+            [-28, -8, -24, 2.8, 2.2, 2.5, 0.36],
+            [28, -7, -38, 2.9, 2.3, 2.6, 0.4],
+            [-20, -9, -56, 3.2, 2.5, 2.8, 0.3],
+            [26, -6, -64, 2.7, 2.2, 2.4, 0.33],
+            [-14, 16, 14, 2.4, 1.9, 2.2, 0.44],
+            [18, 14, 16, 2.2, 1.8, 2.0, 0.38],
+            [-44, 15, -66, 3.1, 2.5, 2.8, 0.28],
+            [44, 16, -70, 2.9, 2.3, 2.6, 0.36],
+            [0, -12, -32, 3.6, 2.8, 3.1, 0.26],
+            [-12, 19, -48, 2.6, 2.1, 2.3, 0.31],
+            [14, 18, -32, 2.4, 1.9, 2.1, 0.39],
           ];
     for (let i = 0; i < this.maxClouds; i++) {
-      const [x, y, z, scale, speed] = presets[i % presets.length];
+      const [x, y, z, sx, sy, sz, speed] = presets[i % presets.length];
       this.cloudData.push({
         baseX: x,
         baseY: y,
         baseZ: z,
-        scale,
+        scaleX: sx,
+        scaleY: sy,
+        scaleZ: sz,
         speed,
-        rotY: (i * 1.17) % (Math.PI * 2),
+        rotY: (i * 0.94) % (Math.PI * 2),
+        wrapSpan: mood === "dawn" ? 180 : 136,
       });
     }
     this.group.add(this.cloudMesh);
 
-    // Lightweight stylized diagonal volumetric sunbeams (soft additive light cones)
+    // 5. Lightweight Stylized Diagonal Volumetric Sunbeams (soft additive light cones)
     this.sunbeamGeo = new THREE.CylinderGeometry(0.55, 2.45, 16, 12, 1, true);
     this.sunbeamMat = new THREE.ShaderMaterial({
       transparent: true,
@@ -246,8 +423,8 @@ export class SkyAndAtmosphere {
       blending: THREE.AdditiveBlending,
       uniforms: {
         uTime: { value: 0 },
-        uColor: { value: new THREE.Color("#ffe799") },
-        uOpacity: { value: 0.045 },
+        uColor: { value: new THREE.Color(this.preset.sunbeamColor) },
+        uOpacity: { value: this.preset.sunbeamOpacity },
       },
       vertexShader: `
         varying vec2 vUv;
@@ -300,7 +477,7 @@ export class SkyAndAtmosphere {
           ];
     const beamQuat = new THREE.Quaternion().setFromUnitVectors(
       new THREE.Vector3(0, 1, 0),
-      sunDir.clone(),
+      shadowSunDir.clone(),
     );
     for (const spec of beamSpecs) {
       const m = new THREE.Mesh(this.sunbeamGeo, this.sunbeamMat);
@@ -313,13 +490,17 @@ export class SkyAndAtmosphere {
       this.group.add(m);
     }
 
-    scene.fog = new THREE.Fog(skyConfig.fogColor, skyConfig.fogNear, skyConfig.fogFar);
+    scene.fog = new THREE.Fog(
+      this.preset.fogColor || skyConfig.fogColor,
+      this.preset.fogNear || skyConfig.fogNear,
+      this.preset.fogFar || skyConfig.fogFar,
+    );
     scene.add(this.group);
   }
 
   /**
-   * Builds a lightweight procedural sky-dome PMREM environment reflection texture on High quality
-   * (zero external HDR downloads) so golden coins, water, and Kiro catch subtle sunlit sky bounce.
+   * Builds a lightweight procedural sky-dome PMREM environment reflection texture on High/Ultra
+   * (zero external HDR downloads) so cottages, water, lanterns, and Kiro catch true twilight sky IBL.
    */
   syncEnvironmentReflections(
     renderer: THREE.WebGLRenderer,
@@ -335,7 +516,7 @@ export class SkyAndAtmosphere {
       const pmrem = new THREE.PMREMGenerator(renderer);
       const envScene = new THREE.Scene();
       const dome = new THREE.Mesh(
-        new THREE.SphereGeometry(20, 16, 12),
+        new THREE.SphereGeometry(20, 18, 12),
         this.skyMaterial,
       );
       envScene.add(dome);
@@ -348,12 +529,15 @@ export class SkyAndAtmosphere {
   }
 
   private createCloudGeometry(): THREE.BufferGeometry {
-    const puffs: [number, number, number, number][] = [
-      [0, 0.14, 0, 1.18],
-      [-1.08, -0.08, 0.1, 0.86],
-      [1.08, -0.1, -0.08, 0.84],
-      [0.16, -0.05, 0.74, 0.74],
-      [-0.4, 0.04, -0.62, 0.68],
+    // Sculptural faceted low-poly cloud silhouette: wide flat-ish base + billowing peaked crown
+    const puffs: [number, number, number, number, number][] = [
+      [0.0, 0.24, 0.0, 1.24, 0.92],
+      [-1.12, -0.04, 0.14, 0.94, 0.68],
+      [1.14, -0.06, -0.1, 0.9, 0.64],
+      [-0.46, 0.14, 0.62, 0.78, 0.74],
+      [0.54, 0.12, -0.58, 0.76, 0.72],
+      [-1.85, -0.22, -0.06, 0.58, 0.48],
+      [1.82, -0.24, 0.12, 0.56, 0.46],
     ];
     const positions: number[] = [];
     const normals: number[] = [];
@@ -362,13 +546,16 @@ export class SkyAndAtmosphere {
     const posAttr = nonIndexed.getAttribute("position");
     const normAttr = nonIndexed.getAttribute("normal");
 
-    for (const [ox, oy, oz, r] of puffs) {
+    for (const [ox, oy, oz, rx, ry] of puffs) {
       for (let i = 0; i < posAttr.count; i++) {
-        positions.push(
-          posAttr.getX(i) * r + ox,
-          posAttr.getY(i) * r * 0.62 + oy,
-          posAttr.getZ(i) * r + oz,
-        );
+        const px = posAttr.getX(i) * rx + ox;
+        let py = posAttr.getY(i) * ry + oy;
+        // Gently flatten cloud bottom plane just like stylized storybook clouds
+        if (py < -0.36) {
+          py = -0.36 + (py + 0.36) * 0.28;
+        }
+        const pz = posAttr.getZ(i) * rx * 0.72 + oz;
+        positions.push(px, py, pz);
         normals.push(normAttr.getX(i), normAttr.getY(i), normAttr.getZ(i));
       }
     }
@@ -402,13 +589,29 @@ export class SkyAndAtmosphere {
       this.sunLight.shadow.camera.updateProjectionMatrix();
     }
 
-    // Stronger warm bounce on Low where shadows are off, refined contrast on High/Ultra
     this.reducedMotion = profile.reducedMotion;
     const isHighOrUltra = profile.tier === "high" || profile.tier === "ultra";
+    const baseHemi = this.preset.hemiIntensity;
+    const baseSun = this.preset.sunLightIntensity;
+    const baseFill = this.preset.characterFillIntensity;
+
     if (this.mood === "dawn") {
-      this.hemiLight.intensity = profile.tier === "ultra" ? 1.04 : isHighOrUltra ? 1.08 : profile.tier === "medium" ? 1.14 : 1.24;
-      this.sunLight.intensity = profile.tier === "ultra" ? 2.24 : isHighOrUltra ? 2.08 : 1.98;
-      this.characterFillLight.intensity = profile.tier === "ultra" ? 0.58 : isHighOrUltra ? 0.54 : 0.46;
+      // Richer twilight warm-vs-cool contrast on High/Ultra; slightly brighter fill on Low where shadows are off
+      this.hemiLight.intensity =
+        profile.tier === "ultra"
+          ? baseHemi * 0.96
+          : isHighOrUltra
+            ? baseHemi
+            : profile.tier === "medium"
+              ? baseHemi * 1.08
+              : baseHemi * 1.24;
+      this.sunLight.intensity =
+        profile.tier === "ultra" ? baseSun * 1.08 : isHighOrUltra ? baseSun : baseSun * 0.94;
+      this.characterFillLight.intensity =
+        profile.tier === "ultra" ? baseFill * 1.08 : isHighOrUltra ? baseFill : baseFill * 0.92;
+      this.rimLight.intensity = isHighOrUltra
+        ? this.preset.rimLightIntensity
+        : this.preset.rimLightIntensity * 0.72;
     } else {
       this.hemiLight.intensity = isHighOrUltra ? 1.08 : profile.tier === "medium" ? 1.15 : 1.25;
       this.sunLight.intensity = profile.tier === "ultra" ? 2.38 : 2.25;
@@ -418,25 +621,25 @@ export class SkyAndAtmosphere {
     this.activeCloudCount = Math.min(this.maxClouds, profile.cloudClusters);
     this.cloudMesh.count = this.activeCloudCount;
 
+    this.distantHorizon?.applyQuality(profile);
+
     for (let i = 0; i < this.sunbeamMeshes.length; i++) {
       this.sunbeamMeshes[i].visible = i < profile.sunbeams;
     }
-    this.sunbeamMat.uniforms.uOpacity.value =
-      this.mood === "dawn"
-        ? isHighOrUltra
-          ? 0.038
-          : 0.025
-        : isHighOrUltra
-          ? 0.045
-          : 0.032;
+    this.sunbeamMat.uniforms.uOpacity.value = isHighOrUltra
+      ? this.preset.sunbeamOpacity
+      : this.preset.sunbeamOpacity * 0.65;
 
+    const fogColor = this.preset.fogColor || skyConfig.fogColor;
+    const fogNear = this.preset.fogNear || skyConfig.fogNear;
+    const fogFar = this.preset.fogFar || skyConfig.fogFar;
     if (profile.fogEnabled) {
       if (!(scene.fog instanceof THREE.Fog)) {
-        scene.fog = new THREE.Fog(skyConfig.fogColor, skyConfig.fogNear, skyConfig.fogFar);
+        scene.fog = new THREE.Fog(fogColor, fogNear, fogFar);
       }
-      scene.fog.color.set(skyConfig.fogColor);
-      scene.fog.near = skyConfig.fogNear * profile.fogScale;
-      scene.fog.far = skyConfig.fogFar * profile.fogScale;
+      scene.fog.color.set(fogColor);
+      scene.fog.near = fogNear * profile.fogScale;
+      scene.fog.far = fogFar * profile.fogScale;
     } else {
       scene.fog = null;
     }
@@ -447,8 +650,9 @@ export class SkyAndAtmosphere {
     this.skyMaterial.uniforms.uTime.value = this.elapsed;
     this.sunbeamMat.uniforms.uTime.value = this.elapsed;
 
-    // Keep sky dome centered around camera
+    // Keep sky dome & distant mountain horizon cleanly anchored around camera
     this.skyMesh.position.copy(cameraPos);
+    this.distantHorizon?.update(cameraPos);
 
     // Move directional shadow camera smoothly with Kiro (snapped slightly to minimize shadow texel shimmer)
     const snap = 0.25;
@@ -462,14 +666,15 @@ export class SkyAndAtmosphere {
       sz + this.sunOffset.z,
     );
 
-    // Drift painted clouds gently across the sunlit sky
+    // Drift faceted clouds gently across the twilight sky
     for (let i = 0; i < this.activeCloudCount; i++) {
       const c = this.cloudData[i];
-      const driftX = ((c.baseX + this.elapsed * c.speed + 68) % 136) - 68;
-      const bobY = c.baseY + Math.sin(this.elapsed * 0.35 + i) * 0.35;
+      const halfSpan = c.wrapSpan * 0.5;
+      const driftX = ((((c.baseX + this.elapsed * c.speed + halfSpan) % c.wrapSpan) + c.wrapSpan) % c.wrapSpan) - halfSpan;
+      const bobY = c.baseY + Math.sin(this.elapsed * 0.28 + i) * 0.28;
       this.tmpPos.set(driftX, bobY, c.baseZ);
       this.tmpQuat.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, c.rotY);
-      this.tmpScale.setScalar(c.scale);
+      this.tmpScale.set(c.scaleX, c.scaleY, c.scaleZ);
       this.tmpMat.compose(this.tmpPos, this.tmpQuat, this.tmpScale);
       this.cloudMesh.setMatrixAt(i, this.tmpMat);
     }
@@ -484,10 +689,11 @@ export class SkyAndAtmosphere {
       this.envRenderTarget.dispose();
       this.envRenderTarget = null;
     }
+    this.distantHorizon?.dispose();
     this.skyMesh.geometry.dispose();
     this.skyMaterial.dispose();
     this.cloudMesh.geometry.dispose();
-    (this.cloudMesh.material as THREE.Material).dispose();
+    this.cloudMaterial.dispose();
     this.sunbeamGeo.dispose();
     this.sunbeamMat.dispose();
     this.sunLight.shadow.map?.texture.dispose();

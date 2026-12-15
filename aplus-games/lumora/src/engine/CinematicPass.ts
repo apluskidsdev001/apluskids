@@ -91,20 +91,20 @@ export function createCinematicPass(): ShaderPass {
 
         vec3 col = accum / totalW;
 
-        // 3. Real-world dawn filmic color grading (High & Ultra)
+        // 3. Cinematic twilight-dawn filmic color grading (High & Ultra)
         if (uColorGrade > 0.001) {
           float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
-          // Split toning: cool misty twilight-teal shadow lift + warm golden sunrise highlights
-          vec3 shadowLift = vec3(-0.014, 0.004, 0.022) * (1.0 - smoothstep(0.08, 0.48, lum));
-          vec3 highlightWarm = vec3(0.028, 0.012, -0.014) * smoothstep(0.45, 0.95, lum);
-          vec3 graded = col + (shadowLift + highlightWarm) * uColorGrade;
+          // Split toning: cool indigo-sapphire twilight shadow depth + warm coral-gold highlights
+          vec3 shadowTone = vec3(-0.016, -0.002, 0.026) * (1.0 - smoothstep(0.06, 0.46, lum));
+          vec3 highlightWarm = vec3(0.036, 0.014, -0.018) * smoothstep(0.42, 0.96, lum);
+          vec3 graded = col + (shadowTone + highlightWarm) * uColorGrade;
 
-          // Subtle gentle filmic contrast S-curve + natural vibrance (never oversaturated neon)
+          // Subtle filmic S-curve micro-contrast & natural saturation harmony
           vec3 scurve = graded * graded * (3.0 - 2.0 * clamp(graded, 0.0, 1.0));
-          graded = mix(graded, scurve, 0.16 * uColorGrade);
+          graded = mix(graded, scurve, 0.14 * uColorGrade);
 
           float gLum = dot(graded, vec3(0.2126, 0.7152, 0.0722));
-          graded = mix(vec3(gLum), graded, 1.0 + 0.08 * uColorGrade);
+          graded = mix(vec3(gLum), graded, 1.0 + 0.1 * uColorGrade);
           col = max(graded, 0.0);
         }
 

@@ -561,9 +561,9 @@ export class AssetManager {
             std.name.toLowerCase().includes("window") ||
             std.emissive.r + std.emissive.g + std.emissive.b > 0.4)
         ) {
-          std.emissive.set("#ffba6b");
-          std.emissiveIntensity = 1.55;
-          std.roughness = 0.32;
+          std.emissive.set("#ffaa48");
+          std.emissiveIntensity = 1.95;
+          std.roughness = 0.28;
         }
         std.needsUpdate = true;
       }

@@ -63,13 +63,13 @@ export class WillowbrookAtmosphereExtras {
       uniforms: {
         uTime: { value: 0 },
         uSunDir: { value: new THREE.Vector3(...sunDir).normalize() },
-        uDeepColor: { value: new THREE.Color("#1f4e5e") },
-        uShallowColor: { value: new THREE.Color("#3c7e8c") },
-        uSkyReflect: { value: new THREE.Color("#b4cdd6") },
-        uSunGlint: { value: new THREE.Color("#ffe4b8") },
-        uFogColor: { value: new THREE.Color("#88a4a6") },
-        uFogNear: { value: 24.0 },
-        uFogFar: { value: 98.0 },
+        uDeepColor: { value: new THREE.Color("#0e2b3e") },
+        uShallowColor: { value: new THREE.Color("#22566b") },
+        uSkyReflect: { value: new THREE.Color("#4f6894") },
+        uSunGlint: { value: new THREE.Color("#ffbf7d") },
+        uFogColor: { value: new THREE.Color("#3b4c70") },
+        uFogNear: { value: 36.0 },
+        uFogFar: { value: 138.0 },
         uRichness: { value: 1.0 },
       },
       vertexShader: `
@@ -153,8 +153,8 @@ export class WillowbrookAtmosphereExtras {
       side: THREE.DoubleSide,
       uniforms: {
         uTime: { value: 0 },
-        uColor: { value: new THREE.Color("#b4cfd2") },
-        uOpacity: { value: 0.2 },
+        uColor: { value: new THREE.Color("#5c7ca4") },
+        uOpacity: { value: 0.14 },
       },
       vertexShader: `
         varying vec2 vUv;
@@ -414,7 +414,7 @@ export class WillowbrookAtmosphereExtras {
 
     this.mistMesh.visible = profile.mistSheetsEnabled;
     this.mistMat.uniforms.uOpacity.value =
-      profile.tier === "ultra" ? 0.24 : profile.tier === "high" ? 0.19 : 0.12;
+      profile.tier === "ultra" ? 0.17 : profile.tier === "high" ? 0.14 : 0.09;
 
     this.smokePoints.visible = profile.chimneySmokeEnabled;
 

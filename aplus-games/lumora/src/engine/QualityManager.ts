@@ -171,9 +171,9 @@ const BASE_PROFILES: Record<ResolvedQuality, QualityProfile> = {
     shadowMapSize: 2048,
     shadowFrustumHalf: 24,
     bloomEnabled: true,
-    bloomStrength: 0.3,
-    bloomRadius: 0.52,
-    bloomThreshold: 1.04,
+    bloomStrength: 0.34,
+    bloomRadius: 0.56,
+    bloomThreshold: 0.96,
     dofEnabled: true,
     dofStrength: 0.28,
     colorGradeStrength: 0.65,
@@ -213,7 +213,7 @@ const BASE_PROFILES: Record<ResolvedQuality, QualityProfile> = {
     viewDistanceScale: 1.15,
     fogScale: 1.1,
     portalSparkles: 48,
-    dynamicLampLights: 4,
+    dynamicLampLights: 6,
   },
   // ULTRA: Real-look flagship graphics — rich shadows, warm dawn IBL, full mist, smoke, lush meadows, bokeh DOF & full ecosystem!
   ultra: {
@@ -224,9 +224,9 @@ const BASE_PROFILES: Record<ResolvedQuality, QualityProfile> = {
     shadowMapSize: 2048,
     shadowFrustumHalf: 30,
     bloomEnabled: true,
-    bloomStrength: 0.36,
-    bloomRadius: 0.58,
-    bloomThreshold: 0.98,
+    bloomStrength: 0.4,
+    bloomRadius: 0.62,
+    bloomThreshold: 0.9,
     dofEnabled: true,
     dofStrength: 0.38,
     colorGradeStrength: 1.0,
@@ -266,7 +266,7 @@ const BASE_PROFILES: Record<ResolvedQuality, QualityProfile> = {
     viewDistanceScale: 1.32,
     fogScale: 1.22,
     portalSparkles: 56,
-    dynamicLampLights: 6,
+    dynamicLampLights: 7,
   },
 };
 

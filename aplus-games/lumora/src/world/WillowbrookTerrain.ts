@@ -271,9 +271,9 @@ export function getWillowbrookHeight(x: number, z: number): number {
       1.0 +
       0.28 * Math.sin(x * 0.078 + z * 0.042) +
       0.18 * Math.cos(x * 0.045 - z * 0.088);
-    // Keep river channel cut gently open to the southwest
+    // Keep river channel cut gently open to the southwest; gentle valley rim melts smoothly into distant foothills
     const riverCut = 1 - river.factor * 0.82;
-    h += rimT * rimT * 15.0 * ridgeNoise * riverCut;
+    h += rimT * rimT * 4.2 * ridgeNoise * riverCut;
   }
 
   return h;
@@ -350,8 +350,8 @@ export function buildWillowbrookTerrain(
   const plazaMoss = new THREE.Color("#4f614e");
   const riverSilt = new THREE.Color("#3b4f52");
   const riverBank = new THREE.Color("#505543");
-  const hillPine = new THREE.Color("#233c36");
-  const hillMist = new THREE.Color("#1f3339");
+  const hillPine = new THREE.Color("#152930");
+  const hillMist = new THREE.Color("#132434");
   const tmpCol = new THREE.Color();
 
   for (let i = 0; i < pos.count; i++) {

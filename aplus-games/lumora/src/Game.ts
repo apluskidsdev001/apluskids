@@ -280,7 +280,7 @@ export class Game {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = this.worldMode === "willowbrook" ? 1.04 : 1.04;
+    this.renderer.toneMappingExposure = this.worldMode === "willowbrook" ? 1.06 : 1.04;
     this.renderer.shadowMap.enabled = initialProfile.shadowsEnabled;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.info.autoReset = false;
@@ -871,7 +871,7 @@ export class Game {
     this.renderer.shadowMap.enabled = profile.shadowsEnabled;
     this.renderer.shadowMap.needsUpdate = true;
 
-    this.cameraController.camera.far = Math.max(170, Math.round(220 * profile.viewDistanceScale));
+    this.cameraController.camera.far = Math.max(240, Math.round(280 * profile.viewDistanceScale));
     this.cameraController.camera.updateProjectionMatrix();
 
     this.configurePostProcessing(profile);
@@ -1559,6 +1559,14 @@ export class Game {
       triggerInteractForTest: () => this.input.triggerInteractNeutral(),
       openMapForTest: (tab?: "map" | "journal") => this.handleOpenMapJournal(tab ?? "map"),
       toggleColliders: () => this.physics.setDebugVisible(!this.physics.isDebugVisible()),
+      setFreeCamPose: (x: number, y: number, z: number, yaw: number, pitch: number) => {
+        this.cameraController.setFreeCamPose(x, y, z, yaw, pitch);
+        this.ui.setFreeCamBanner(true);
+      },
+      exitFreeCam: () => {
+        this.cameraController.setFreeCam(false);
+        this.ui.setFreeCamBanner(false);
+      },
       reloadWorldForLeakTest: () => {
         if (this.worldMode === "willowbrook") {
           this.buildWillowbrookWorld();

@@ -17,6 +17,7 @@ import { GrassSystem } from "./GrassSystem";
 import { LightstoneCheckpoint } from "./LightstoneCheckpoint";
 import { LumiCompanion } from "./LumiCompanion";
 import { createSoftOrbTexture } from "./ParticleTexture";
+import { WILLOWBROOK_TWILIGHT_DAWN } from "../rendering/AtmospherePresets";
 import { SkyAndAtmosphere } from "./SkyAndAtmosphere";
 import type { TerrainShaderUniforms } from "./TerrainShader";
 import { VegetationSystem } from "./VegetationSystem";
@@ -114,8 +115,13 @@ export class WillowbrookScene {
     this.terrainUniforms.uDetailStrength.value = quality.terrainDetailStrength;
     this.terrainUniforms.uAoStrength.value = quality.ambientOcclusionStrength;
 
-    // 1. Misty Dawn Sky, Sunlight, Sunbeams, IBL & Atmospheric Fog
-    this.sky = new SkyAndAtmosphere(this.scene, this.definition.sky, "dawn");
+    // 1. Cinematic Twilight-Dawn Sky, Faceted Clouds, 3-Layer Mountain Horizon, IBL & Fog
+    this.sky = new SkyAndAtmosphere(
+      this.scene,
+      this.definition.sky,
+      "dawn",
+      WILLOWBROOK_TWILIGHT_DAWN,
+    );
     this.sky.applyQuality(quality, this.scene, this.definition.sky);
     this.sky.syncEnvironmentReflections(
       renderer,
@@ -382,8 +388,8 @@ export class WillowbrookScene {
     }
 
     if (lampGlow) {
-      const light = new THREE.PointLight("#ffbe73", 0, 10.5, 1.8);
-      light.position.set(0, 1.85, 0.52);
+      const light = new THREE.PointLight("#ffa448", 0, 13.0, 1.6);
+      light.position.set(0, 1.92, 0.54);
       wrapper.add(light);
       this.lampLights.push(light);
     }
@@ -865,8 +871,10 @@ export class WillowbrookScene {
         }
       });
     }
+    const lampPower =
+      profile.tier === "ultra" ? 2.55 : profile.tier === "high" ? 2.25 : 1.55;
     for (let i = 0; i < this.lampLights.length; i++) {
-      this.lampLights[i].intensity = i < profile.dynamicLampLights ? 1.55 : 0;
+      this.lampLights[i].intensity = i < profile.dynamicLampLights ? lampPower : 0;
     }
 
     this.dawnMotes.visible = profile.tier !== "low";

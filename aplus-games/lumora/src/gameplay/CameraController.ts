@@ -18,9 +18,9 @@ export interface CameraControlSettings {
 export class CameraController {
   readonly camera: THREE.PerspectiveCamera;
   private yaw = 0;
-  private pitch = 0.34;
+  private pitch = 0.24;
   private targetYaw = 0;
-  private targetPitch = 0.34;
+  private targetPitch = 0.24;
   private targetDistance = DEFAULT_DISTANCE;
   private currentDistance = DEFAULT_DISTANCE;
 
@@ -46,7 +46,7 @@ export class CameraController {
   private readonly freeLookDir = new THREE.Vector3();
 
   constructor(aspect: number) {
-    this.camera = new THREE.PerspectiveCamera(56, aspect, 0.15, 240);
+    this.camera = new THREE.PerspectiveCamera(56, aspect, 0.15, 280);
   }
 
   setSettings(settings: CameraControlSettings): void {
@@ -87,6 +87,17 @@ export class CameraController {
 
   toggleFreeCam(): boolean {
     return this.setFreeCam(!this.freeCamActive);
+  }
+
+  /** Dev helper to jump free camera to a deterministic inspection pose (used for stage visual review). */
+  setFreeCamPose(x: number, y: number, z: number, yaw: number, pitch: number): void {
+    this.freeCamActive = true;
+    this.freePos.set(x, y, z);
+    this.freeYaw = yaw;
+    this.freePitch = THREE.MathUtils.clamp(pitch, -1.48, 1.48);
+    this.freeEuler.set(this.freePitch, this.freeYaw, 0, "YXZ");
+    this.camera.position.copy(this.freePos);
+    this.camera.quaternion.setFromEuler(this.freeEuler);
   }
 
   /**
@@ -147,8 +158,8 @@ export class CameraController {
     // Character faces (sin(facingYaw), 0, cos(facingYaw)); place camera behind it.
     this.yaw = facingYaw - Math.PI;
     this.targetYaw = this.yaw;
-    this.pitch = 0.34;
-    this.targetPitch = 0.34;
+    this.pitch = 0.24;
+    this.targetPitch = 0.24;
     this.currentDistance = this.targetDistance;
     this.smoothFocus.copy(focus);
     this.initialized = true;
