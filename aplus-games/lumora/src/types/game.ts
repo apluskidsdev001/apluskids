@@ -1,15 +1,22 @@
 export type Vec3Tuple = [number, number, number];
 
+export type ActiveWorldMode = "willowbrook" | "skyway";
+
 export type GameMode =
   | "loading"
   | "title"
   | "playing"
   | "paused"
+  | "dialogue"
+  | "inspect"
+  | "map"
   | "completed"
   | "unsupported";
 
-export type QualityPreset = "auto" | "low" | "medium" | "high";
-export type ResolvedQuality = "low" | "medium" | "high";
+export type QualityPreset = "auto" | "low" | "medium" | "high" | "ultra";
+export type ResolvedQuality = "low" | "medium" | "high" | "ultra";
+export type ShadowQualityOption = "auto" | "off" | "low" | "medium" | "high";
+export type HintTextSize = "normal" | "large";
 
 export type KiroClipName =
   | "Idle"
@@ -44,6 +51,35 @@ export type EnvironmentAssetKey =
   | "08_Rope_Bridge"
   | "09_Coin"
   | "10_Exit_Portal";
+
+export type WillowbrookAssetKey =
+  | "Willowbrook_Cottage_01"
+  | "Willowbrook_Cottage_02"
+  | "Willowbrook_Carpenter_Workshop"
+  | "Willowbrook_Windmill"
+  | "Willowbrook_Fence"
+  | "Willowbrook_Street_Lantern"
+  | "Willowbrook_Crate"
+  | "Willowbrook_Barrel"
+  | "Willowbrook_Bridge_Broken";
+
+export type QuestAssetKey =
+  | "Ancient_Magical_Lantern"
+  | "Ancient_Magical_Lantern_LOD1"
+  | "Lantern_Fragment_01"
+  | "Lantern_Fragment_02"
+  | "Lantern_Fragment_03"
+  | "Ancient_Map";
+
+export type NpcAssetKey = "Elder_Rowan" | "Lumi";
+
+export type WildlifeSpeciesKey =
+  | "Bluebird"
+  | "Butterfly"
+  | "Deer"
+  | "Rabbit"
+  | "Squirrel"
+  | "Owl";
 
 export type TreeVarietyKey =
   | "Tree_Emerald"
@@ -103,6 +139,112 @@ export interface MobileControlSettings {
   showOnDesktop: boolean;
 }
 
+export interface GraphicsAdvancedSettings {
+  renderScale: number; // 0.65 - 1.25 multiplier
+  shadowQuality: ShadowQualityOption;
+  vegetationDensity: number; // 0.25 - 1.35 multiplier
+  viewDistance: number; // 0.65 - 1.35 multiplier
+  fogEnabled: boolean;
+  bloomEnabled: boolean;
+  dofEnabled: boolean;
+  motionBlurEnabled: boolean; // Optional, OFF by default
+  reducedMotion: boolean;
+}
+
+export interface UserSettings {
+  quality: QualityPreset;
+  graphics: GraphicsAdvancedSettings;
+  cameraSensitivity: number;
+  cameraSensitivityX: number;
+  cameraSensitivityY: number;
+  invertY: boolean;
+  muted: boolean;
+  volume: number;
+  hintTextSize: HintTextSize;
+  companionHints: boolean;
+  keyBindings: KeyBindings;
+  mobile: MobileControlSettings;
+}
+
+export type ObjectiveStatus =
+  | "available"
+  | "active"
+  | "objective_complete"
+  | "ready_to_resolve"
+  | "complete";
+
+export interface MissionObjectiveState {
+  id: string;
+  title: string;
+  detail: string;
+  status: ObjectiveStatus;
+}
+
+export interface Mission01Flags {
+  // Part 01 — Welcome to Willowbrook
+  enteredVillageSquare: boolean;
+  visitedOverlook: boolean;
+  glimmerDiscovered: boolean;
+  glimmerInspected: boolean;
+  part01Complete: boolean;
+  // Part 02 — The Mysterious Trail
+  trailLandmark1Reached: boolean;
+  trailObstaclePassed: boolean;
+  clearingEntered: boolean;
+  // Part 03 — The Forgotten Lantern
+  lanternShellExamined: boolean;
+  lanternPulseTriggered: boolean;
+  // Part 04 — The Awakening of Lumi
+  lumiAwakened: boolean;
+  lumiCompanionActive: boolean;
+  returnedToVillage: boolean;
+  // Part 05 — The Elder's Wisdom
+  rowanSpoken: boolean;
+  // Part 06 — The Journey Begins
+  mapExamined: boolean;
+  journalUnlocked: boolean;
+  officialCheckpointActivated: boolean;
+  mission01Complete: boolean;
+  bridgeVisited: boolean;
+  // UX
+  tutorialDismissed: boolean;
+}
+
+export interface Mission01SaveState {
+  missionId: "mission_01_a_new_beginning";
+  activePart: number;
+  currentObjectiveId: string;
+  objectives: Record<string, ObjectiveStatus>;
+  flags: Mission01Flags;
+  activeLightstoneId: string;
+  lastValidSpawn: {
+    position: Vec3Tuple;
+    facingY: number;
+  };
+  playTimeSeconds: number;
+  updatedAtIso: string;
+}
+
+export interface StorageWriteResult {
+  ok: boolean;
+  error?: string;
+}
+
+export interface DialogueLine {
+  speaker: "Kiro" | "Lumi" | "Elder Rowan";
+  portrait: "kiro" | "lumi" | "rowan";
+  text: string;
+  lumiAnim?: "Hover" | "Talk" | "Excited";
+  rowanAnim?: "Idle" | "Talk" | "Wave" | "Interact";
+}
+
+export interface JournalEntry {
+  id: string;
+  title: string;
+  body: string;
+  unlocked: boolean;
+}
+
 export interface TerrainPlacement {
   id: string;
   asset:
@@ -115,11 +257,8 @@ export interface TerrainPlacement {
   position: Vec3Tuple;
   rotationY?: number;
   scale?: Vec3Tuple;
-  /** Optional subtle invisible guardrails along bridge sides to keep kid-friendly footing. */
   bridgeGuards?: boolean;
-  /** Optional tag marking climbable face foundation for future levels. */
   climbable?: boolean;
-  /** Decorative distant islands rendered without physics colliders. */
   decorativeOnly?: boolean;
 }
 
@@ -165,20 +304,16 @@ export interface PortalPlacement {
 
 export interface WaterfallPlacement {
   id: string;
-  /** Top cliff-edge spout origin in world space. */
   position: Vec3Tuple;
   rotationY?: number;
   width: number;
   height: number;
-  /** Optional shimmering pool radius at the top lip of the island. */
   poolRadius?: number;
 }
 
 export interface ExclusionZone {
-  /** Center XZ in world space */
   x: number;
   z: number;
-  /** Circular radius or box half-extents */
   radius?: number;
   halfX?: number;
   halfZ?: number;
@@ -218,18 +353,6 @@ export interface LevelDefinition {
   grassExclusions?: ExclusionZone[];
 }
 
-export interface UserSettings {
-  quality: QualityPreset;
-  cameraSensitivity: number;
-  cameraSensitivityX: number;
-  cameraSensitivityY: number;
-  invertY: boolean;
-  muted: boolean;
-  volume: number;
-  keyBindings: KeyBindings;
-  mobile: MobileControlSettings;
-}
-
 export interface LevelProgress {
   completed: boolean;
   bestCoins: number;
@@ -243,6 +366,7 @@ export interface SaveData {
   unlockedLevel: number;
   settings: UserSettings;
   levels: Record<number, LevelProgress>;
+  mission01: Mission01SaveState | null;
 }
 
 export interface InputSnapshot {
@@ -255,6 +379,9 @@ export interface InputSnapshot {
   crouchTogglePressed: boolean;
   slidePressed: boolean;
   pausePressed: boolean;
+  freeCamTogglePressed: boolean;
+  freeCamUp: boolean;
+  freeCamDown: boolean;
   lookDeltaX: number;
   lookDeltaY: number;
   lookSource: "pointerLock" | "drag" | "touch" | "none";
@@ -266,20 +393,41 @@ export interface InputSnapshot {
 export interface InteractionPrompt {
   label: string;
   actionHint: string;
-  kind: "checkpoint" | "portal" | "climb";
+  kind:
+    | "checkpoint"
+    | "portal"
+    | "climb"
+    | "glimmer"
+    | "lantern"
+    | "lumi"
+    | "rowan"
+    | "map"
+    | "boundary";
+}
+
+export interface TutorialHint {
+  id: string;
+  title: string;
+  body: string;
 }
 
 export interface DebugMetrics {
+  worldMode: ActiveWorldMode;
   fps: number;
   frameTimeMs: number;
+  p50FrameMs: number;
+  p95FrameMs: number;
   drawCalls: number;
   triangles: number;
   geometries: number;
   textures: number;
+  loadedBytes: number;
   qualityPreset: QualityPreset;
   resolvedQuality: ResolvedQuality;
   pixelRatio: number;
   bloomEnabled: boolean;
+  dofEnabled: boolean;
+  motionBlurEnabled: boolean;
   playerState: string;
   activeClip: KiroClipName;
   locomotionPlaybackRate: number;
@@ -293,14 +441,23 @@ export interface DebugMetrics {
   colliderCount: number;
   billboardedTrees: number;
   instancedTrees: number;
+  buildingsLod0: number;
+  buildingsLod1: number;
+  wildlifeNearLod: number;
+  wildlifeFarLod: number;
+  freeCamActive: boolean;
+  freeCamSpeed: number;
+  cameraPos: Vec3Tuple;
   activeGrassInstances: number;
   activeFlowerInstances: number;
   activeFloraInstances: number;
   activeVines: number;
+  activeWildlife: number;
   activeParticles: number;
   activeShadowCasters: number;
   pointerLocked: boolean;
   physicsSteps: number;
+  objectiveId: string;
 }
 
 export interface CompletionSummary {

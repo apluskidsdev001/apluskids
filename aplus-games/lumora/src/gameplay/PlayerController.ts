@@ -193,6 +193,10 @@ export class PlayerController {
     return this.visualFootOffsetY;
   }
 
+  getFacingYaw(): number {
+    return this.facingYaw;
+  }
+
   isGrounded(): boolean {
     return this.grounded;
   }

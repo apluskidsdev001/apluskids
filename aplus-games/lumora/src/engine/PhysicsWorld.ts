@@ -173,8 +173,8 @@ export class PhysicsWorld {
     position: [number, number, number],
     halfExtents: [number, number, number],
     rotationY = 0,
-  ): void {
-    if (!this.world) return;
+  ): RAPIER.RigidBody | null {
+    if (!this.world) return null;
     this.tmpQuat.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, rotationY);
     const body = this.world.createRigidBody(
       RAPIER.RigidBodyDesc.fixed()
@@ -186,6 +186,16 @@ export class PhysicsWorld {
       body,
     );
     this.staticBodies.push(body);
+    return body;
+  }
+
+  removeStaticBody(body: RAPIER.RigidBody | null): void {
+    if (!this.world || !body) return;
+    const idx = this.staticBodies.indexOf(body);
+    if (idx !== -1) {
+      this.staticBodies.splice(idx, 1);
+    }
+    this.world.removeRigidBody(body);
   }
 
   moveCharacter(

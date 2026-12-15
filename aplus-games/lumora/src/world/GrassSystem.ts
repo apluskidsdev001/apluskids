@@ -9,8 +9,8 @@ interface SurfaceTriangle {
   area: number;
 }
 
-const MAX_GRASS_INSTANCES = 3200;
-const MAX_FLOWER_INSTANCES = 340;
+const MAX_GRASS_INSTANCES = 8400;
+const MAX_FLOWER_INSTANCES = 480;
 
 /** Deterministic seeded PRNG so meadow grass & flower layouts are reproducible across loads. */
 function mulberry32(seed: number): () => number {
@@ -541,35 +541,49 @@ export class GrassSystem {
   }
 
   applyQuality(profile: QualityProfile, fogColor: string, fogNear: number, fogFar: number): void {
-    this.activeGrassCount = Math.floor(this.totalGrassBuilt * profile.grassDensity);
-    this.activeFlowerCount = Math.floor(this.totalFlowersBuilt * profile.flowerDensity);
+    this.activeGrassCount = Math.min(
+      this.totalGrassBuilt,
+      Math.floor(this.totalGrassBuilt * profile.grassDensity),
+    );
+    this.activeFlowerCount = Math.min(
+      this.totalFlowersBuilt,
+      Math.floor(this.totalFlowersBuilt * profile.flowerDensity),
+    );
 
     this.grassMesh.count = this.activeGrassCount;
     this.grassMesh.visible = this.activeGrassCount > 0;
     this.flowerMesh.count = this.activeFlowerCount;
     this.flowerMesh.visible = this.activeFlowerCount > 0;
 
-    this.grassMaterial.uniforms.uPlayerBend.value = profile.grassPlayerBend ? 1.0 : 0.0;
+    this.grassMaterial.uniforms.uPlayerBend.value =
+      profile.grassPlayerBend && !profile.reducedMotion ? 1.0 : 0.0;
     this.grassMaterial.uniforms.uFadeStart.value = profile.grassFadeStart;
     this.grassMaterial.uniforms.uFadeEnd.value = profile.grassFadeEnd;
     this.grassMaterial.uniforms.uFogColor.value.set(fogColor);
-    this.grassMaterial.uniforms.uFogNear.value = fogNear * profile.fogScale;
-    this.grassMaterial.uniforms.uFogFar.value = fogFar * profile.fogScale;
+    this.grassMaterial.uniforms.uFogNear.value = profile.fogEnabled ? fogNear * profile.fogScale : 9999;
+    this.grassMaterial.uniforms.uFogFar.value = profile.fogEnabled ? fogFar * profile.fogScale : 10000;
 
     this.flowerMaterial.uniforms.uFadeStart.value = profile.grassFadeStart * 0.9;
     this.flowerMaterial.uniforms.uFadeEnd.value = profile.grassFadeEnd * 0.88;
     this.flowerMaterial.uniforms.uFogColor.value.set(fogColor);
-    this.flowerMaterial.uniforms.uFogNear.value = fogNear * profile.fogScale;
-    this.flowerMaterial.uniforms.uFogFar.value = fogFar * profile.fogScale;
+    this.flowerMaterial.uniforms.uFogNear.value = profile.fogEnabled ? fogNear * profile.fogScale : 9999;
+    this.flowerMaterial.uniforms.uFogFar.value = profile.fogEnabled ? fogFar * profile.fogScale : 10000;
+  }
+
+  /** Tunes grass root/tip palette for misty dawn Willowbrook vs bright Skyway. */
+  setPalette(rootHex: string, tipHex: string): void {
+    this.grassMaterial.uniforms.uRootCol.value.set(rootHex);
+    this.grassMaterial.uniforms.uTipCol.value.set(tipHex);
   }
 
   getActiveCounts(): { grass: number; flowers: number } {
     return { grass: this.activeGrassCount, flowers: this.activeFlowerCount };
   }
 
-  update(dt: number, playerFeetPos: THREE.Vector3): void {
-    this.grassMaterial.uniforms.uTime.value += dt;
-    this.flowerMaterial.uniforms.uTime.value += dt;
+  update(dt: number, playerFeetPos: THREE.Vector3, reducedMotion = false): void {
+    const timeStep = reducedMotion ? dt * 0.15 : dt;
+    this.grassMaterial.uniforms.uTime.value += timeStep;
+    this.flowerMaterial.uniforms.uTime.value += timeStep;
     this.grassMaterial.uniforms.uPlayerPos.value.set(
       playerFeetPos.x,
       playerFeetPos.y + 0.25,

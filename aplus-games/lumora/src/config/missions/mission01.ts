@@ -1,0 +1,643 @@
+import type {
+  ExclusionZone,
+  PropInstancePlacement,
+  TreeVarietyKey,
+  Vec3Tuple,
+  WillowbrookAssetKey,
+} from "../../types/game";
+import type { LightstoneConfig } from "../../world/LightstoneCheckpoint";
+import { getWillowbrookHeight } from "../../world/WillowbrookTerrain";
+
+export interface WillowbrookPropPlacement {
+  id: string;
+  asset: WillowbrookAssetKey;
+  x: number;
+  z: number;
+  yOffset?: number;
+  rotationY: number;
+  scale?: number;
+  castShadow?: boolean;
+  lampGlow?: boolean;
+}
+
+export interface MapLandmarkSpec {
+  id: string;
+  label: string;
+  x: number;
+  z: number;
+  kind: "village" | "lightstone" | "npc" | "woodland" | "lantern" | "bridge" | "overlook";
+  note: string;
+  labelSide: "left" | "right";
+  labelDy?: number;
+}
+
+export interface Mission01Definition {
+  missionId: "mission_01_a_new_beginning";
+  title: string;
+  chapterLabel: string;
+  storyIntro: string;
+  spawn: {
+    position: Vec3Tuple;
+    facingY: number;
+  };
+  fallResetY: number;
+  sky: {
+    zenithColor: string;
+    horizonColor: string;
+    bottomColor: string;
+    sunDirection: Vec3Tuple;
+    fogColor: string;
+    fogNear: number;
+    fogFar: number;
+  };
+  starterLightstone: LightstoneConfig;
+  officialLightstone: LightstoneConfig;
+  villageSquareZone: { x: number; z: number; radius: number };
+  villageReturnZone: { x: number; z: number; radius: number };
+  overlookZone: { x: number; z: number; radius: number };
+  firstGlimmer: {
+    position: Vec3Tuple;
+    discoveryRadius: number;
+    interactRadius: number;
+  };
+  trailGate: {
+    x: number;
+    z: number;
+    radius: number;
+  };
+  trailGlimmers: Vec3Tuple[];
+  trailObstacleZone: { x: number; z: number; radius: number };
+  clearingZone: { x: number; z: number; radius: number };
+  ancientTree: {
+    trunkPosition: Vec3Tuple;
+    lanternPosition: Vec3Tuple;
+    interactRadius: number;
+  };
+  elderRowan: {
+    position: Vec3Tuple;
+    facingY: number;
+    interactRadius: number;
+    tablePosition: Vec3Tuple;
+    tableFacingY: number;
+    mapInteractRadius: number;
+  };
+  brokenBridge: {
+    position: Vec3Tuple;
+    rotationY: number;
+    inspectPoint: Vec3Tuple;
+    inspectRadius: number;
+  };
+  chimneySmokePositions: Vec3Tuple[];
+  buildingsAndProps: WillowbrookPropPlacement[];
+  trees: PropInstancePlacement[];
+  bushes: PropInstancePlacement[];
+  exclusions: ExclusionZone[];
+  // All 6 verified Lumora_Wildlife_Pack habitats
+  wildlife: {
+    bluebirdPerches: Vec3Tuple[];
+    butterflyZones: Vec3Tuple[];
+    deerZones: Vec3Tuple[];
+    rabbitZones: Vec3Tuple[];
+    squirrelZones: Vec3Tuple[];
+    owlPerches: Vec3Tuple[];
+  };
+  mapBounds: { minX: number; maxX: number; minZ: number; maxZ: number };
+  mapLandmarks: MapLandmarkSpec[];
+}
+
+function groundPos(x: number, z: number, yOffset = 0): Vec3Tuple {
+  return [x, getWillowbrookHeight(x, z) + yOffset, z];
+}
+
+function fenceLine(
+  prefix: string,
+  ax: number,
+  az: number,
+  bx: number,
+  bz: number,
+  segments: number,
+): WillowbrookPropPlacement[] {
+  const out: WillowbrookPropPlacement[] = [];
+  const dx = bx - ax;
+  const dz = bz - az;
+  const rotY = Math.atan2(-dz, dx);
+  for (let i = 0; i < segments; i++) {
+    const t = (i + 0.5) / segments;
+    out.push({
+      id: `${prefix}_${i}`,
+      asset: "Willowbrook_Fence",
+      x: ax + dx * t,
+      z: az + dz * t,
+      rotationY: rotY,
+      castShadow: false,
+    });
+  }
+  return out;
+}
+
+export function buildMission01Definition(): Mission01Definition {
+  const buildingsAndProps: WillowbrookPropPlacement[] = [
+    // --- Willowbrook Village Landmarks & Cottages ---
+    {
+      id: "wb_windmill",
+      asset: "Willowbrook_Windmill",
+      x: -12.6,
+      z: -2.6,
+      rotationY: 1.28,
+      scale: 1.08,
+      castShadow: true,
+    },
+    {
+      id: "wb_cottage_south_west",
+      asset: "Willowbrook_Cottage_01",
+      x: -10.0,
+      z: 14.2,
+      rotationY: 1.32,
+      scale: 1.04,
+      castShadow: true,
+    },
+    {
+      id: "wb_cottage_south_east",
+      asset: "Willowbrook_Cottage_02",
+      x: 10.6,
+      z: 11.2,
+      rotationY: -1.42,
+      scale: 1.02,
+      castShadow: true,
+    },
+    {
+      id: "wb_carpenter_workshop",
+      asset: "Willowbrook_Carpenter_Workshop",
+      x: 12.2,
+      z: -3.2,
+      rotationY: -1.55,
+      scale: 1.02,
+      castShadow: true,
+    },
+    {
+      // Elder Rowan's cottage (Parts 05–06)
+      id: "wb_rowan_cottage",
+      asset: "Willowbrook_Cottage_02",
+      x: -9.8,
+      z: -14.2,
+      rotationY: 1.22,
+      scale: 1.0,
+      castShadow: true,
+    },
+    {
+      id: "wb_north_cottage",
+      asset: "Willowbrook_Cottage_01",
+      x: 9.8,
+      z: -18.8,
+      rotationY: -1.35,
+      scale: 1.0,
+      castShadow: true,
+    },
+
+    // --- Warm Dawn Street Lanterns along the Village Road, Square & Bridge Approach ---
+    {
+      id: "wb_lantern_spawn",
+      asset: "Willowbrook_Street_Lantern",
+      x: -3.4,
+      z: 21.0,
+      rotationY: 1.45,
+      lampGlow: true,
+    },
+    {
+      id: "wb_lantern_south_bend",
+      asset: "Willowbrook_Street_Lantern",
+      x: 4.9,
+      z: 13.0,
+      rotationY: -1.5,
+    },
+    {
+      id: "wb_lantern_square_west",
+      asset: "Willowbrook_Street_Lantern",
+      x: -5.8,
+      z: 2.2,
+      rotationY: 1.25,
+      lampGlow: true,
+    },
+    {
+      id: "wb_lantern_square_east",
+      asset: "Willowbrook_Street_Lantern",
+      x: 6.2,
+      z: -4.2,
+      rotationY: -1.65,
+      lampGlow: true,
+    },
+    {
+      id: "wb_lantern_rowan_porch",
+      asset: "Willowbrook_Street_Lantern",
+      x: -4.4,
+      z: -15.4,
+      rotationY: 1.35,
+      lampGlow: true,
+    },
+    {
+      id: "wb_lantern_woodland_gate",
+      asset: "Willowbrook_Street_Lantern",
+      x: 4.5,
+      z: -22.2,
+      rotationY: -1.4,
+      lampGlow: true,
+    },
+    {
+      id: "wb_lantern_bridge_bank",
+      asset: "Willowbrook_Street_Lantern",
+      x: -16.8,
+      z: 22.0,
+      rotationY: 0.4,
+      lampGlow: true,
+    },
+
+    // --- Lived-in Crates & Barrels tucked beside walls ---
+    { id: "wb_crate_1", asset: "Willowbrook_Crate", x: -6.8, z: 16.0, rotationY: 0.3 },
+    { id: "wb_barrel_1", asset: "Willowbrook_Barrel", x: -7.1, z: 12.1, rotationY: 0.8 },
+    { id: "wb_barrel_2", asset: "Willowbrook_Barrel", x: 7.4, z: 9.0, rotationY: 1.9 },
+    { id: "wb_crate_2", asset: "Willowbrook_Crate", x: 8.6, z: -0.6, rotationY: -0.45 },
+    { id: "wb_crate_3", asset: "Willowbrook_Crate", x: 9.4, z: -0.2, rotationY: 0.15 },
+    { id: "wb_barrel_3", asset: "Willowbrook_Barrel", x: 8.8, z: -5.8, rotationY: 0.2 },
+    { id: "wb_barrel_4", asset: "Willowbrook_Barrel", x: -9.8, z: -0.2, rotationY: 1.2 },
+    { id: "wb_crate_4", asset: "Willowbrook_Crate", x: -9.4, z: -5.2, rotationY: -0.7 },
+    { id: "wb_barrel_5", asset: "Willowbrook_Barrel", x: -7.4, z: -11.2, rotationY: 0.5 },
+    { id: "wb_crate_5", asset: "Willowbrook_Crate", x: 6.9, z: -17.2, rotationY: 0.9 },
+    { id: "wb_crate_bridge", asset: "Willowbrook_Crate", x: -16.2, z: 27.1, rotationY: 0.25 },
+    { id: "wb_barrel_bridge", asset: "Willowbrook_Barrel", x: -17.1, z: 27.3, rotationY: 1.1 },
+
+    // --- Rustic Wooden Fences guiding sightlines (SW road stays OPEN to the Broken River Bridge!) ---
+    ...fenceLine("fence_south_entry_w", -6.2, 26.8, -3.0, 26.5, 2),
+    ...fenceLine("fence_south_entry_e", 3.6, 26.8, 9.6, 25.4, 3),
+    ...fenceLine("fence_cottage_sw", -12.4, 18.0, -7.2, 18.6, 3),
+    ...fenceLine("fence_cottage_se", 7.4, 15.2, 13.6, 15.6, 3),
+    ...fenceLine("fence_overlook_rail", 21.8, -9.2, 22.0, -2.0, 3),
+    ...fenceLine("fence_north_yard", 6.8, -22.2, 12.6, -22.5, 3),
+    // Riverbank guard fences flanking the Broken River Bridge east approach (bridge remains visible!)
+    ...fenceLine("fence_bridge_north_bank", -18.8, 18.6, -19.2, 22.8, 2),
+    ...fenceLine("fence_bridge_south_bank", -19.2, 26.8, -18.5, 30.8, 2),
+  ];
+
+  // Rich diverse trees spanning Village, Eastern Overlook, Woodland Trail, Ancient Tree Clearing & Riverbanks
+  const treeSpecs: [number, number, number, TreeVarietyKey][] = [
+    // South welcome grove & village
+    [-7.8, 26.2, 1.05, "Tree_Emerald"],
+    [8.2, 24.5, 1.12, "Tree_Golden_Umbrella"],
+    [-14.5, 19.6, 1.18, "Tree_Cloudpine"],
+    [15.2, 19.6, 1.15, "Tree_Emerald"],
+    [-15.8, 11.4, 1.18, "Tree_Moonwillow"],
+    [16.8, 13.5, 1.1, "Tree_Blossom"],
+
+    // Village square & windmill framing
+    [-17.2, 4.0, 1.22, "Tree_Emerald"],
+    [-17.8, -7.8, 1.32, "Tree_Cloudpine"],
+    [-14.8, -11.5, 1.04, "Tree_Blossom"],
+    [18.2, 7.0, 1.12, "Tree_Golden_Umbrella"],
+    [16.2, -9.6, 0.96, "Tree_Blossom"],
+    [22.4, -12.8, 1.24, "Tree_Emerald"],
+    [23.5, 1.2, 1.28, "Tree_Cloudpine"],
+
+    // Upper cottages & woodland edge
+    [-16.2, -19.2, 1.22, "Tree_Emerald"],
+    [-11.8, -23.5, 1.18, "Tree_Moonwillow"],
+    [15.6, -21.8, 1.16, "Tree_Golden_Umbrella"],
+    [12.2, -26.8, 1.25, "Tree_Cloudpine"],
+    [-6.6, -27.2, 1.28, "Tree_Moonwillow"],
+    [6.4, -27.8, 1.24, "Tree_Emerald"],
+    [-8.6, -32.6, 1.36, "Tree_Cloudpine"],
+    [8.2, -32.8, 1.32, "Tree_Moonwillow"],
+
+    // Part 02 — Woodland Trail Canopy (clear path + east bypass + west wildlife glade!)
+    [-9.5, -39.5, 1.4, "Tree_Cloudpine"],
+    [4.8, -39.0, 1.34, "Tree_Emerald"],
+    [10.5, -42.0, 1.42, "Tree_Cloudpine"],
+    [-16.2, -45.0, 1.44, "Tree_Moonwillow"],
+    [-6.5, -47.5, 1.28, "Tree_Blossom"],
+    [12.8, -48.5, 1.38, "Tree_Golden_Umbrella"],
+    [13.4, -55.0, 1.42, "Tree_Cloudpine"],
+    [-17.2, -55.5, 1.46, "Tree_Cloudpine"],
+    [-7.8, -58.5, 1.26, "Tree_Emerald"],
+    [8.8, -61.0, 1.36, "Tree_Moonwillow"],
+    [-14.5, -65.0, 1.44, "Tree_Cloudpine"],
+    [6.4, -67.5, 1.38, "Tree_Emerald"],
+    [-8.4, -71.5, 1.42, "Tree_Moonwillow"],
+    [8.2, -73.0, 1.38, "Tree_Golden_Umbrella"],
+
+    // Part 03–04 — Ancient Tree Clearing Amphitheater Ring (keeps center (0,-81.5) sunlit & clear!)
+    [-12.5, -77.5, 1.48, "Tree_Cloudpine"],
+    [12.4, -78.0, 1.44, "Tree_Cloudpine"],
+    [-14.2, -84.0, 1.52, "Tree_Moonwillow"],
+    [14.0, -84.5, 1.5, "Tree_Moonwillow"],
+    [-10.8, -91.5, 1.55, "Tree_Cloudpine"],
+    [10.8, -91.8, 1.55, "Tree_Cloudpine"],
+    [-4.8, -94.0, 1.5, "Tree_Emerald"],
+    [4.8, -94.2, 1.52, "Tree_Emerald"],
+
+    // Part 06 — Riverbank & Far Side of Broken Bridge (scenic vistas!)
+    [-14.8, 29.8, 1.3, "Tree_Moonwillow"],
+    [-27.8, 19.5, 1.38, "Tree_Cloudpine"],
+    [-28.5, 29.5, 1.36, "Tree_Moonwillow"],
+    [-33.5, 22.5, 1.45, "Tree_Golden_Umbrella"],
+    [-34.0, 31.0, 1.48, "Tree_Emerald"],
+    [-28.0, 9.0, 1.42, "Tree_Cloudpine"],
+    [-28.5, -4.0, 1.46, "Tree_Emerald"],
+    [-28.0, -18.0, 1.44, "Tree_Moonwillow"],
+    [-26.0, -33.0, 1.5, "Tree_Cloudpine"],
+
+    // Outer valley hillside silhouettes (seamless distant tree billboards)
+    [26.0, 16.0, 1.45, "Tree_Emerald"],
+    [28.5, 3.0, 1.52, "Tree_Cloudpine"],
+    [28.0, -10.5, 1.48, "Tree_Golden_Umbrella"],
+    [24.5, -24.0, 1.5, "Tree_Cloudpine"],
+    [20.5, -36.5, 1.52, "Tree_Moonwillow"],
+    [21.0, -54.0, 1.54, "Tree_Cloudpine"],
+    [19.5, -72.0, 1.52, "Tree_Cloudpine"],
+    [-23.5, -52.0, 1.55, "Tree_Cloudpine"],
+    [-22.0, -72.0, 1.55, "Tree_Cloudpine"],
+    [-11.0, 32.5, 1.4, "Tree_Cloudpine"],
+    [1.0, 34.5, 1.38, "Tree_Emerald"],
+    [14.5, 31.5, 1.44, "Tree_Cloudpine"],
+  ];
+
+  const trees: PropInstancePlacement[] = treeSpecs.map(([x, z, scale, variety], i) => ({
+    position: groundPos(x, z, -0.06),
+    rotationY: ((i * 1.618) % 1) * Math.PI * 2,
+    scale,
+    variety,
+  }));
+
+  // Lush grounded bushes framing village yards, woodland trail edges, clearing rim & riverbanks
+  const bushSpecs: [number, number, number, "Bush_Emerald" | "Bush_Berry" | "Bush_Blossom"][] = [
+    [-5.8, 22.8, 1.05, "Bush_Emerald"],
+    [6.6, 22.2, 0.98, "Bush_Blossom"],
+    [-6.2, 16.8, 0.92, "Bush_Berry"],
+    [-12.8, 11.4, 1.12, "Bush_Emerald"],
+    [7.2, 14.4, 0.94, "Bush_Blossom"],
+    [14.0, 8.8, 1.08, "Bush_Berry"],
+    [-8.5, 4.4, 1.0, "Bush_Emerald"],
+    [-15.2, -0.4, 1.15, "Bush_Berry"],
+    [8.2, 5.4, 0.96, "Bush_Blossom"],
+    [16.2, 0.2, 1.04, "Bush_Emerald"],
+    [20.8, -2.6, 0.95, "Bush_Blossom"],
+    [20.6, -8.6, 1.02, "Bush_Berry"],
+    [13.4, -13.2, 0.98, "Bush_Emerald"],
+    [-12.6, -11.4, 1.06, "Bush_Blossom"],
+    [-6.6, -18.2, 0.94, "Bush_Emerald"],
+    [12.8, -16.8, 1.05, "Bush_Berry"],
+    [-5.2, -25.4, 1.12, "Bush_Emerald"],
+    [5.5, -25.8, 1.08, "Bush_Emerald"],
+    // Woodland trail bushes
+    [-7.2, -37.2, 1.12, "Bush_Berry"],
+    [3.8, -42.5, 1.06, "Bush_Emerald"],
+    [-8.8, -45.5, 1.14, "Bush_Blossom"],
+    [10.8, -51.5, 1.08, "Bush_Emerald"],
+    [-5.6, -55.2, 1.1, "Bush_Berry"],
+    [5.4, -62.5, 1.08, "Bush_Blossom"],
+    [-6.8, -68.0, 1.12, "Bush_Emerald"],
+    [4.6, -73.0, 1.06, "Bush_Berry"],
+    // Ancient Tree Clearing rim
+    [-9.2, -79.2, 1.18, "Bush_Emerald"],
+    [9.4, -79.6, 1.16, "Bush_Blossom"],
+    [-8.8, -86.2, 1.2, "Bush_Berry"],
+    [8.8, -86.0, 1.18, "Bush_Emerald"],
+    // Riverbank shrubs near Broken Bridge
+    [-15.2, 20.4, 1.06, "Bush_Emerald"],
+    [-15.6, 28.4, 1.04, "Bush_Blossom"],
+    [-27.5, 22.4, 1.12, "Bush_Berry"],
+    [-27.8, 27.6, 1.1, "Bush_Emerald"],
+  ];
+
+  const bushes: PropInstancePlacement[] = bushSpecs.map(([x, z, scale, variety], i) => ({
+    position: groundPos(x, z, -0.04),
+    rotationY: ((i * 2.13) % 1) * Math.PI * 2,
+    scale,
+    variety,
+  }));
+
+  const exclusions: ExclusionZone[] = [
+    { x: 0.0, z: 24.0, radius: 3.4 }, // Spawn
+    { x: 3.5, z: 21.8, radius: 2.3 }, // Outskirts Lightstone
+    { x: 3.8, z: -3.2, radius: 2.4 }, // Official Village Square Lightstone
+    { x: -10.0, z: 14.2, radius: 4.1 }, // Cottage SW
+    { x: 10.6, z: 11.2, radius: 4.5 }, // Cottage SE
+    { x: -12.6, z: -2.6, radius: 3.8 }, // Windmill
+    { x: 12.2, z: -3.2, radius: 4.8 }, // Carpenter Workshop
+    { x: -9.8, z: -14.2, radius: 4.8 }, // Rowan's Cottage
+    { x: -5.8, z: -13.3, radius: 2.8 }, // Rowan & Porch Table area
+    { x: 9.8, z: -18.8, radius: 4.1 }, // North Cottage
+    { x: 0.0, z: -1.0, radius: 7.4 }, // Village Square plaza
+    { x: 0.2, z: -30.5, radius: 2.4 }, // First Glimmer
+    { x: 0.0, z: -83.5, radius: 5.5 }, // Ancient Tree & Lantern hollow
+    { x: -21.5, z: 24.8, radius: 5.2 }, // Broken River Bridge span
+  ];
+
+  const starterLightstone: LightstoneConfig = {
+    id: "ls_willowbrook_outskirts",
+    name: "Willowbrook Outskirts Lightstone",
+    position: groundPos(3.5, 21.8, 0),
+    spawnOffset: [-2.6, 0.05, 1.4],
+    facingY: Math.PI,
+    isStarterAnchor: true,
+    startsDormant: false,
+  };
+
+  const officialLightstone: LightstoneConfig = {
+    id: "ls_willowbrook_square",
+    name: "Willowbrook Village Lightstone",
+    position: groundPos(3.8, -3.2, 0),
+    spawnOffset: [-2.4, 0.05, 1.2],
+    facingY: Math.PI,
+    isStarterAnchor: false,
+    startsDormant: true,
+  };
+
+  const mapLandmarks: MapLandmarkSpec[] = [
+    {
+      id: "lm_outskirts",
+      label: "Outskirts Lightstone",
+      x: 3.5,
+      z: 21.8,
+      kind: "lightstone",
+      note: "Established village outskirts checkpoint.",
+      labelSide: "right",
+      labelDy: 2,
+    },
+    {
+      id: "lm_square",
+      label: "Village Lightstone",
+      x: 3.8,
+      z: -3.2,
+      kind: "lightstone",
+      note: "Official Willowbrook checkpoint beside the old well.",
+      labelSide: "right",
+      labelDy: -10,
+    },
+    {
+      id: "lm_windmill",
+      label: "Old Windmill",
+      x: -12.6,
+      z: -2.6,
+      kind: "village",
+      note: "Willowbrook's timber windmill overlooking the square.",
+      labelSide: "left",
+      labelDy: 4,
+    },
+    {
+      id: "lm_rowan",
+      label: "Elder Rowan",
+      x: -9.8,
+      z: -14.2,
+      kind: "npc",
+      note: "Elder Rowan's cottage and porch map table.",
+      labelSide: "left",
+      labelDy: -4,
+    },
+    {
+      id: "lm_overlook",
+      label: "Meadow Overlook",
+      x: 18.8,
+      z: -5.5,
+      kind: "overlook",
+      note: "Quiet hilltop bench above the eastern valley.",
+      labelSide: "right",
+      labelDy: 8,
+    },
+    {
+      id: "lm_woodland_edge",
+      label: "Woodland Edge",
+      x: 0.2,
+      z: -30.5,
+      kind: "woodland",
+      note: "Where Kiro first spotted the mysterious blue glimmer.",
+      labelSide: "right",
+      labelDy: 0,
+    },
+    {
+      id: "lm_ancient_tree",
+      label: "Ancient Lantern Tree",
+      x: 0.0,
+      z: -82.6,
+      kind: "lantern",
+      note: "Mossy clearing where Lumi awakened from the damaged lantern.",
+      labelSide: "right",
+      labelDy: 0,
+    },
+    {
+      id: "lm_broken_bridge",
+      label: "Damaged Bridge",
+      x: -21.2,
+      z: 24.8,
+      kind: "bridge",
+      note: "Washed-out crossing leading toward the wider Lumora lands (Next Mission).",
+      labelSide: "left",
+      labelDy: 0,
+    },
+  ];
+
+  return {
+    missionId: "mission_01_a_new_beginning",
+    title: "A New Beginning",
+    chapterLabel: "Mission 01 · A New Beginning",
+    storyIntro:
+      "Misty dawn breaks over Willowbrook. Explore the village paths and follow any mysterious light near the northern woodland edge.",
+    spawn: {
+      position: groundPos(0.0, 24.0, 0.05),
+      facingY: Math.PI,
+    },
+    fallResetY: -7.5,
+    sky: {
+      zenithColor: "#1d3552",
+      horizonColor: "#92ada9",
+      bottomColor: "#314547",
+      sunDirection: [0.58, 0.34, -0.74],
+      fogColor: "#829e9f",
+      fogNear: 25,
+      fogFar: 98,
+    },
+    starterLightstone,
+    officialLightstone,
+    villageSquareZone: { x: 0.0, z: -1.0, radius: 8.5 },
+    villageReturnZone: { x: 0.0, z: -22.0, radius: 10.5 },
+    overlookZone: { x: 18.8, z: -5.5, radius: 5.5 },
+    firstGlimmer: {
+      position: groundPos(0.2, -30.5, 0),
+      discoveryRadius: 10.5,
+      interactRadius: 3.3,
+    },
+    trailGate: {
+      x: 0.3,
+      z: -34.2,
+      radius: 3.2,
+    },
+    trailGlimmers: [
+      groundPos(-3.6, -40.5, 0),
+      groundPos(2.0, -58.5, 0),
+      groundPos(-1.6, -66.0, 0),
+    ],
+    trailObstacleZone: { x: 1.5, z: -55.0, radius: 11.5 },
+    clearingZone: { x: 0.0, z: -80.5, radius: 10.5 },
+    ancientTree: {
+      trunkPosition: groundPos(0.0, -86.2, 0),
+      lanternPosition: groundPos(0.0, -82.4, 0),
+      interactRadius: 3.4,
+    },
+    elderRowan: {
+      position: groundPos(-6.4, -13.6, 0),
+      facingY: 1.38,
+      interactRadius: 3.2,
+      tablePosition: groundPos(-5.2, -12.9, 0),
+      tableFacingY: 1.32,
+      mapInteractRadius: 2.75,
+    },
+    brokenBridge: {
+      position: [-21.2, 0.56, 24.8],
+      rotationY: 0,
+      inspectPoint: groundPos(-17.4, 24.8, 0),
+      inspectRadius: 3.8,
+    },
+    chimneySmokePositions: [
+      groundPos(-10.2, 14.0, 4.7),
+      groundPos(10.4, 11.1, 5.4),
+      groundPos(-9.9, -14.1, 5.4),
+      groundPos(9.6, -18.7, 4.7),
+    ],
+    buildingsAndProps,
+    trees,
+    bushes,
+    exclusions,
+    wildlife: {
+      bluebirdPerches: [
+        groundPos(-4.6, 26.6, 1.12),
+        groundPos(5.4, 15.4, 1.12),
+        groundPos(21.8, -5.6, 1.12),
+        groundPos(8.8, -22.3, 1.12),
+      ],
+      butterflyZones: [
+        groundPos(-6.4, 17.5, 0.95),
+        groundPos(7.8, 13.8, 1.05),
+        groundPos(18.5, -5.5, 1.2),
+        groundPos(-5.4, -18.5, 1.0),
+        groundPos(-4.2, -42.0, 1.05),
+        groundPos(3.5, -78.5, 1.15),
+        groundPos(-14.8, 22.8, 1.0),
+      ],
+      deerZones: [
+        groundPos(-12.2, -53.5, 0), // Quiet Woodland Side Glade
+        groundPos(11.4, -44.2, 0), // East Woodland Margin
+      ],
+      rabbitZones: [
+        groundPos(8.2, -52.5, 0), // East Bypass Meadow
+        groundPos(15.6, -14.5, 0), // Eastern Overlook Slope
+      ],
+      squirrelZones: [
+        groundPos(-6.8, -37.8, 0), // Woodland Trail Entrance
+        groundPos(6.4, -75.8, 0), // Ancient Clearing Margin
+      ],
+      owlPerches: [
+        // Perched calmly on a mossy ancient root boulder beside the Ancient Tree (folded-wing, NEVER flies!)
+        groundPos(4.5, -83.4, 1.15),
+      ],
+    },
+    mapBounds: { minX: -36, maxX: 28, minZ: -94, maxZ: 34 },
+    mapLandmarks,
+  };
+}

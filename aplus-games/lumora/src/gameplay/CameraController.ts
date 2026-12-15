@@ -34,6 +34,17 @@ export class CameraController {
   private readonly desiredPos = new THREE.Vector3();
   private initialized = false;
 
+  // Dev Free-Fly Camera state (toggled via 'P' key for LOD & environment inspection)
+  private freeCamActive = false;
+  private readonly freePos = new THREE.Vector3();
+  private freeYaw = 0;
+  private freePitch = 0;
+  private freeSpeed = 12.0;
+  private readonly freeForward = new THREE.Vector3();
+  private readonly freeRight = new THREE.Vector3();
+  private readonly freeEuler = new THREE.Euler(0, 0, 0, "YXZ");
+  private readonly freeLookDir = new THREE.Vector3();
+
   constructor(aspect: number) {
     this.camera = new THREE.PerspectiveCamera(56, aspect, 0.15, 240);
   }
@@ -50,7 +61,86 @@ export class CameraController {
   }
 
   getPitch(): number {
-    return this.pitch;
+    return this.freeCamActive ? this.freePitch : this.pitch;
+  }
+
+  isFreeCamActive(): boolean {
+    return this.freeCamActive;
+  }
+
+  getFreeCamSpeed(): number {
+    return this.freeSpeed;
+  }
+
+  setFreeCam(enabled: boolean): boolean {
+    if (enabled === this.freeCamActive) return this.freeCamActive;
+    this.freeCamActive = enabled;
+    if (enabled) {
+      // Seed seamlessly from exact current camera position & orientation (zero jump!)
+      this.freePos.copy(this.camera.position);
+      this.camera.getWorldDirection(this.freeLookDir);
+      this.freeYaw = Math.atan2(-this.freeLookDir.x, -this.freeLookDir.z);
+      this.freePitch = Math.asin(THREE.MathUtils.clamp(this.freeLookDir.y, -0.98, 0.98));
+    }
+    return this.freeCamActive;
+  }
+
+  toggleFreeCam(): boolean {
+    return this.setFreeCam(!this.freeCamActive);
+  }
+
+  /**
+   * 6-DOF Developer Free-Fly Camera for inspecting LOD0/LOD1 switches, tree billboards,
+   * grass distance fades, shadow frustums, and valley framing.
+   */
+  updateFreeCam(dt: number, input: InputSnapshot): void {
+    if (input.lookDeltaX !== 0 || input.lookDeltaY !== 0) {
+      const baseScaleX =
+        input.lookSource === "pointerLock"
+          ? 0.0024 * this.sensitivityX
+          : 0.0044 * this.sensitivityX;
+      const baseScaleY =
+        input.lookSource === "pointerLock"
+          ? 0.0024 * this.sensitivityY
+          : 0.0044 * this.sensitivityY;
+      const ySign = this.invertY ? 1 : -1;
+      this.freeYaw -= input.lookDeltaX * baseScaleX;
+      this.freePitch = THREE.MathUtils.clamp(
+        this.freePitch + input.lookDeltaY * baseScaleY * ySign,
+        -1.48,
+        1.48,
+      );
+    }
+
+    if (input.zoomDelta !== 0) {
+      // Scroll up = faster fly speed, scroll down = slower precision inspection speed
+      this.freeSpeed = THREE.MathUtils.clamp(this.freeSpeed - input.zoomDelta * 4.0, 3.0, 48.0);
+    }
+
+    this.freeEuler.set(this.freePitch, this.freeYaw, 0, "YXZ");
+    this.camera.quaternion.setFromEuler(this.freeEuler);
+
+    // Compute full 3D forward & horizontal right vectors from free camera orientation
+    this.freeForward.set(0, 0, -1).applyQuaternion(this.camera.quaternion).normalize();
+    this.freeRight.set(1, 0, 0).applyQuaternion(this.camera.quaternion).normalize();
+
+    const speed = this.freeSpeed * (input.run ? 2.6 : 1.0);
+    const step = speed * dt;
+
+    if (Math.abs(input.moveY) > 0.01) {
+      this.freePos.addScaledVector(this.freeForward, input.moveY * step);
+    }
+    if (Math.abs(input.moveX) > 0.01) {
+      this.freePos.addScaledVector(this.freeRight, input.moveX * step);
+    }
+    if (input.freeCamUp) {
+      this.freePos.y += step;
+    }
+    if (input.freeCamDown) {
+      this.freePos.y -= step;
+    }
+
+    this.camera.position.copy(this.freePos);
   }
 
   snapBehind(focus: THREE.Vector3, facingYaw: number): void {

@@ -1,0 +1,227 @@
+{
+  "batch": "Willowbrook and Whispering Woods",
+  "characters": [
+    {
+      "character": "Elder_Rowan",
+      "filename": "assets/Elder_Rowan.glb",
+      "triangles": 7600,
+      "bytes": 356412,
+      "joints": 16,
+      "render_primitives": 1,
+      "clips": [
+        {
+          "name": "Idle",
+          "duration_seconds": 3.033
+        },
+        {
+          "name": "Walk",
+          "duration_seconds": 1.033
+        },
+        {
+          "name": "Talk",
+          "duration_seconds": 2.633
+        },
+        {
+          "name": "Wave",
+          "duration_seconds": 2.133
+        },
+        {
+          "name": "Interact",
+          "duration_seconds": 1.733
+        }
+      ],
+      "max_sampled_deformation_m": {
+        "Idle": 0.044,
+        "Walk": 0.444,
+        "Talk": 0.5029,
+        "Wave": 0.918,
+        "Interact": 0.5485
+      }
+    },
+    {
+      "character": "Ember",
+      "filename": "assets/Ember.glb",
+      "triangles": 6188,
+      "bytes": 342220,
+      "joints": 20,
+      "render_primitives": 1,
+      "clips": [
+        {
+          "name": "Idle",
+          "duration_seconds": 3.033
+        },
+        {
+          "name": "Walk",
+          "duration_seconds": 1.133
+        },
+        {
+          "name": "Run",
+          "duration_seconds": 0.7
+        },
+        {
+          "name": "Curious",
+          "duration_seconds": 2.033
+        },
+        {
+          "name": "Scared",
+          "duration_seconds": 2.033
+        },
+        {
+          "name": "Happy",
+          "duration_seconds": 2.033
+        }
+      ],
+      "max_sampled_deformation_m": {
+        "Idle": 0.2816,
+        "Walk": 0.1841,
+        "Run": 0.3458,
+        "Curious": 0.1871,
+        "Scared": 0.2879,
+        "Happy": 0.2574
+      }
+    },
+    {
+      "character": "Lumi",
+      "filename": "assets/Lumi.glb",
+      "triangles": 1832,
+      "bytes": 109220,
+      "joints": 7,
+      "render_primitives": 2,
+      "clips": [
+        {
+          "name": "Hover",
+          "duration_seconds": 2.033
+        },
+        {
+          "name": "Fly",
+          "duration_seconds": 1.133
+        },
+        {
+          "name": "Talk",
+          "duration_seconds": 2.433
+        },
+        {
+          "name": "Excited",
+          "duration_seconds": 1.633
+        }
+      ],
+      "max_sampled_deformation_m": {
+        "Hover": 0.0759,
+        "Fly": 0.0761,
+        "Talk": 0.0968,
+        "Excited": 0.1708
+      }
+    },
+    {
+      "character": "Mara",
+      "filename": "assets/Mara.glb",
+      "triangles": 7068,
+      "bytes": 338276,
+      "joints": 16,
+      "render_primitives": 1,
+      "clips": [
+        {
+          "name": "Idle",
+          "duration_seconds": 3.033
+        },
+        {
+          "name": "Walk",
+          "duration_seconds": 1.033
+        },
+        {
+          "name": "Talk",
+          "duration_seconds": 2.633
+        },
+        {
+          "name": "Wave",
+          "duration_seconds": 2.133
+        },
+        {
+          "name": "Interact",
+          "duration_seconds": 1.733
+        }
+      ],
+      "max_sampled_deformation_m": {
+        "Idle": 0.0462,
+        "Walk": 0.4492,
+        "Talk": 0.5087,
+        "Wave": 0.9286,
+        "Interact": 0.5548
+      }
+    },
+    {
+      "character": "Nima",
+      "filename": "assets/Nima.glb",
+      "triangles": 6956,
+      "bytes": 334564,
+      "joints": 16,
+      "render_primitives": 1,
+      "clips": [
+        {
+          "name": "Idle",
+          "duration_seconds": 3.033
+        },
+        {
+          "name": "Walk",
+          "duration_seconds": 1.033
+        },
+        {
+          "name": "Talk",
+          "duration_seconds": 2.633
+        },
+        {
+          "name": "Wave",
+          "duration_seconds": 2.133
+        },
+        {
+          "name": "Interact",
+          "duration_seconds": 1.733
+        }
+      ],
+      "max_sampled_deformation_m": {
+        "Idle": 0.0441,
+        "Walk": 0.4285,
+        "Talk": 0.4853,
+        "Wave": 0.8859,
+        "Interact": 0.5293
+      }
+    },
+    {
+      "character": "Tavi",
+      "filename": "assets/Tavi.glb",
+      "triangles": 6620,
+      "bytes": 322772,
+      "joints": 16,
+      "render_primitives": 1,
+      "clips": [
+        {
+          "name": "Idle",
+          "duration_seconds": 3.033
+        },
+        {
+          "name": "Walk",
+          "duration_seconds": 1.033
+        },
+        {
+          "name": "Talk",
+          "duration_seconds": 2.633
+        },
+        {
+          "name": "Wave",
+          "duration_seconds": 2.133
+        },
+        {
+          "name": "Interact",
+          "duration_seconds": 1.733
+        }
+      ],
+      "max_sampled_deformation_m": {
+        "Idle": 0.0383,
+        "Walk": 0.3511,
+        "Talk": 0.3976,
+        "Wave": 0.7258,
+        "Interact": 0.4337
+      }
+    }
+  ]
+}

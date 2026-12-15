@@ -1,65 +1,41 @@
-# LUMORA — Floating Sky Isles Adventure (Phase 2)
+# LUMORA — The Forgotten Light (Mission 01: A New Beginning)
 
-Standalone 3D third-person fantasy adventure platformer for **A Plus TV Kids Zone**, featuring **Kiro** exploring the magical floating islands of Lumora to restore its lost light.
+Standalone Three.js + TypeScript + Vite + Rapier 3D adventure platformer built for **A Plus TV Kids Zone**.
 
-## Tech Stack
-- **Rendering:** Three.js (WebGL 2, ACES Filmic tone mapping, controlled selective `UnrealBloomPass` on Medium/High, procedural PMREM sky reflections on High, GPU-instanced procedural grass & wildflowers, stylized waterfall & wind-sway foliage GLSL shaders, volumetric sunbeams, distance-based billboard LOD with hysteresis)
-- **Physics:** Rapier 3D (`@dimforge/rapier3d-compat`, fixed `60 Hz` timestep with capped substeps, kinematic capsule character controller, downward ground raycast foot grounding + contact shadows, simplified trimesh colliders)
-- **Animation:** Three.js `AnimationMixer` with validated 20-clip Mixamo state machine, stride-calibrated phase-locked `Idle ↔ Walk ↔ Run` / `CrouchIdle ↔ CrouchWalk` blending tied to post-collision horizontal velocity, and root-motion sanitization
-- **Audio:** Procedural Web Audio API synthesizer (zero extra audio asset downloads)
-- **Tooling:** TypeScript (strict), Vite 6
+## Quick Commands
 
-## Commands
-Run inside `aplus-games/lumora/`:
+```powershell
+# Start local development server (default port 5175)
+npm run dev -- --host 127.0.0.1 --port 5175
 
-```bash
-npm install
-npm run dev        # Start local dev server (http://127.0.0.1:5175)
-npm run dev -- --host  # Expose on local Wi-Fi for phone/tablet testing
-npm run typecheck  # Strict TypeScript check
-npm run build      # Typecheck + optimized production bundle in dist/
-npm run preview    # Preview production bundle (http://127.0.0.1:4173)
+# TypeScript strict check
+npm run typecheck
+
+# Production build (relative base "./" — works at "/" or nested "/games/lumora/")
+npm run build
+
+# Preview production build
+npm run preview
 ```
 
-## Controls (All PC Keys Rebindable in Settings → Controls)
-- **Desktop:**
-  - `W A S D` or `Arrow Keys` — Move (camera-relative)
-  - `Shift` — Run / Sprint
-  - `Space` — Jump (with coyote time & jump buffer)
-  - `Ctrl` / `C` — Crouch (or Slide while sprinting)
-  - `E` — Interact (Light Beacons / Portal)
-  - **Mouse Pointer Lock** — Acquired automatically on Play/Resume/click for smooth third-person look (with drag-to-rotate fallback if unavailable) · `Scroll Wheel` — Zoom
-  - `Esc` / `P` — Release pointer lock & open Pause / Settings
-  - `F3` or `` ` `` (Dev build only) — Toggle Performance & Locomotion Debug Overlay
-- **Mobile / Tablet (Customizable in Settings → Mobile):**
-  - Left thumb (or right in Left-Handed mode) — Resizable virtual joystick (push outer rim to Run)
-  - Swipe screen — Smooth touch camera orbit (adjustable touch sensitivity)
-  - `JUMP` / `DUCK` / context-sensitive `LIGHT` / `ENTER` buttons
-  - Adjustable joystick size, opacity, left-handed layout, and optional desktop touch override
+## Scenes
 
-## Graphics Quality Presets
-- **Low:** Minimal grass & particles, simple lighting, no shadows or bloom, aggressive LOD culling (default auto tier for lower-end mobile).
-- **Medium:** Moderate grass & wildflowers, soft shadows, butterflies, falling leaves, waterfalls & subtle selective bloom.
-- **High:** Rich GPU grass with real-time player foot bending, wildflowers, butterflies, fireflies, falling leaves, distant sky birds, volumetric sunbeams, procedural sky reflections, crevice AO, and selective magical bloom.
-- **Auto:** Continuously monitors frame timing with hysteresis and cooldowns to adapt smoothly without oscillation.
+- **Default (`/`):** Full **Mission 01: A New Beginning (Parts 01–06)** — Dawn Willowbrook Valley, Woodland Trail, Ancient Lantern Tree, Companion Lumi, Elder Rowan, Interactive Regional Map & Adventure Journal, A Plus TV Branded Lightstone Checkpoints, and Broken River Bridge vista.
+- **Dev Prototype (`/?scene=skyway`):** Preserved earlier floating-island *Sunlit Skyway* prototype (Mission 11 dev scene).
 
-## Project Structure
-```text
-aplus-games/lumora/
-├── public/assets/
-│   ├── manifest.json                   # Runtime asset & animation manifest
-│   ├── characters/Kiro.glb             # Runtime copy of Kiro (originals preserved)
-│   └── environment/
-│       ├── assets/*.glb                # 10 stylized vertex-colored visual GLBs
-│       └── colliders/*_COL.glb         # 6 simplified physics-only collider GLBs
-└── src/
-    ├── config/                         # Asset catalog + data-driven Level definitions (Levels 1–20 ready)
-    ├── engine/                         # AssetManager, PhysicsWorld, QualityManager, AudioManager, SaveManager
-    ├── gameplay/                       # InputManager (Pointer Lock + Rebinding), AnimationController, PlayerController, CameraController
-    ├── world/                          # SkyAndAtmosphere, TerrainShader, GrassSystem, VegetationSystem, WaterSystem, AmbientLifeSystem, Collectibles, Checkpoints, Portal, LevelManager
-    ├── ui/                             # Responsive HUD, tabbed Settings/Controls/Mobile <dialog>, touch controls, dev perf overlay
-    └── Game.ts                         # Main loop, selective bloom EffectComposer, visibility pause, resource lifecycle
-```
+## Controls
 
-## Adding Future Levels (Levels 2–20)
-Create a new `src/config/levels/level02.ts` exporting a `LevelDefinition` (terrain, trees, bushes, coins, checkpoints, waterfalls, grass exclusions, climb volumes, and portal) and register it in `src/config/levels/index.ts`. No engine or gameplay code duplication is required.
+- **Desktop:** `WASD` / Arrow Keys to move, `Shift` to run, `Space` to jump, `Ctrl` / `C` to crouch/slide, `E` to interact/inspect/talk, `M` to toggle Regional Map & Adventure Journal (once unlocked), click viewport for mouse pointer lock (or drag to orbit), `Esc` for Pause & Settings. All gameplay keys are rebindable in **Settings → Controls**.
+- **Mobile & Tablet:** Virtual thumbstick (push outer ring to sprint), right-side touch camera swipe, Jump button, context-sensitive Action button (`INSPECT` / `EXAMINE` / `TALK` / `MAP` / `SAVE`), left-handed mode, size & opacity sliders in **Settings → Mobile**.
+
+## Graphics Presets
+
+- **Auto:** Hardware detection + continuous adaptive scaling with hysteresis.
+- **Low:** Lightweight mobile mode (no dynamic shadows, bloom, DOF, or wildlife).
+- **Medium:** Soft 1024px shadows, selective bloom, ground mist, balanced foliage, and LOD1 wildlife.
+- **High:** Full living fantasy world — Bokeh DOF, selective bloom, drifting mist, atmospheric fog, wind-swept grass, flowers, 2048px shadows, sunbeams, hearth smoke, and all 6 wildlife species.
+- **Ultra:** Real-look flagship mode — 1.12× render scale, wide 2048px soft shadows, warm-dawn filmic color grading, sky IBL reflections, bokeh DOF, full volumetric mist, hearth smoke, 8 dawn sunbeams, and maximum flora & wildlife density.
+
+## Documentation
+
+- Full Mission 01 progress, measured profiling & verification report: [docs/lumora/mission01-progress.md](../../docs/lumora/mission01-progress.md)

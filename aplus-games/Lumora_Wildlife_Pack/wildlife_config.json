@@ -1,0 +1,215 @@
+{
+  "note": "Starting suggestions. Movement speeds and distances must be tuned in game.",
+  "animals": {
+    "Bluebird": {
+      "near_file": "Bluebird.glb",
+      "far_file": "Bluebird_LOD1.glb",
+      "bind_size_m": 0.49,
+      "lod_far_start_m": 7,
+      "lod_near_return_m": 5.6000000000000005,
+      "idle_clip": "PerchIdle",
+      "move_clip": "Fly",
+      "clips": {
+        "LookAround": {
+          "duration_s": 2.5,
+          "loop": true
+        },
+        "Peck": {
+          "duration_s": 1.1,
+          "loop": false
+        },
+        "Land": {
+          "duration_s": 0.733,
+          "loop": false
+        },
+        "Takeoff": {
+          "duration_s": 0.733,
+          "loop": false
+        },
+        "Glide": {
+          "duration_s": 1.3,
+          "loop": true
+        },
+        "Fly": {
+          "duration_s": 0.467,
+          "loop": true
+        },
+        "PerchIdle": {
+          "duration_s": 2.3,
+          "loop": true
+        }
+      }
+    },
+    "Butterfly": {
+      "near_file": "Butterfly.glb",
+      "far_file": "Butterfly_LOD1.glb",
+      "bind_size_m": 0.22,
+      "lod_far_start_m": 3,
+      "lod_near_return_m": 2.4000000000000004,
+      "idle_clip": "Rest",
+      "move_clip": "Fly",
+      "clips": {
+        "Land": {
+          "duration_s": 0.7,
+          "loop": false
+        },
+        "Takeoff": {
+          "duration_s": 0.7,
+          "loop": false
+        },
+        "Rest": {
+          "duration_s": 2.4,
+          "loop": true
+        },
+        "Flutter": {
+          "duration_s": 0.333,
+          "loop": true
+        },
+        "Fly": {
+          "duration_s": 0.533,
+          "loop": true
+        }
+      }
+    },
+    "Deer": {
+      "near_file": "Deer.glb",
+      "far_file": "Deer_LOD1.glb",
+      "bind_size_m": 1.45,
+      "lod_far_start_m": 10,
+      "lod_near_return_m": 8.0,
+      "idle_clip": "Idle",
+      "move_clip": "Walk",
+      "clips": {
+        "EarTwitch": {
+          "duration_s": 1.4,
+          "loop": false
+        },
+        "Alert": {
+          "duration_s": 1.8,
+          "loop": false
+        },
+        "Graze": {
+          "duration_s": 3.4,
+          "loop": true
+        },
+        "Run": {
+          "duration_s": 0.733,
+          "loop": true
+        },
+        "Walk": {
+          "duration_s": 1.2,
+          "loop": true
+        },
+        "Idle": {
+          "duration_s": 2.8,
+          "loop": true
+        }
+      }
+    },
+    "Owl": {
+      "near_file": "Owl.glb",
+      "far_file": "Owl_LOD1.glb",
+      "bind_size_m": 0.62,
+      "lod_far_start_m": 7,
+      "lod_near_return_m": 5.6000000000000005,
+      "idle_clip": "PerchIdle",
+      "move_clip": null,
+      "clips": {
+        "Hop": {
+          "duration_s": 0.9,
+          "loop": true
+        },
+        "WingStretch": {
+          "duration_s": 2.3,
+          "loop": false
+        },
+        "Hoot": {
+          "duration_s": 1.4,
+          "loop": false
+        },
+        "HeadTilt": {
+          "duration_s": 1.6,
+          "loop": false
+        },
+        "LookAround": {
+          "duration_s": 3.4,
+          "loop": true
+        },
+        "PerchIdle": {
+          "duration_s": 3.0,
+          "loop": true
+        }
+      }
+    },
+    "Rabbit": {
+      "near_file": "Rabbit.glb",
+      "far_file": "Rabbit_LOD1.glb",
+      "bind_size_m": 0.48,
+      "lod_far_start_m": 5,
+      "lod_near_return_m": 4.0,
+      "idle_clip": "Idle",
+      "move_clip": "Hop",
+      "clips": {
+        "EarTwitch": {
+          "duration_s": 1.3,
+          "loop": false
+        },
+        "Alert": {
+          "duration_s": 1.5,
+          "loop": false
+        },
+        "Forage": {
+          "duration_s": 2.4,
+          "loop": true
+        },
+        "Run": {
+          "duration_s": 0.633,
+          "loop": true
+        },
+        "Hop": {
+          "duration_s": 0.733,
+          "loop": true
+        },
+        "Idle": {
+          "duration_s": 2.8,
+          "loop": true
+        }
+      }
+    },
+    "Squirrel": {
+      "near_file": "Squirrel.glb",
+      "far_file": "Squirrel_LOD1.glb",
+      "bind_size_m": 0.6,
+      "lod_far_start_m": 6,
+      "lod_near_return_m": 4.800000000000001,
+      "idle_clip": "Idle",
+      "move_clip": "Bound",
+      "clips": {
+        "Alert": {
+          "duration_s": 1.4,
+          "loop": false
+        },
+        "Sniff": {
+          "duration_s": 2.2,
+          "loop": true
+        },
+        "Nibble": {
+          "duration_s": 1.7,
+          "loop": true
+        },
+        "Bound": {
+          "duration_s": 0.667,
+          "loop": true
+        },
+        "Walk": {
+          "duration_s": 1.1,
+          "loop": true
+        },
+        "Idle": {
+          "duration_s": 2.5,
+          "loop": true
+        }
+      }
+    }
+  }
+}

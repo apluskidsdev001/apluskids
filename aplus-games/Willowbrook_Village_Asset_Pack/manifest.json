@@ -1,0 +1,295 @@
+{
+  "pack": "Lumora / Willowbrook Village",
+  "asset_count": 11,
+  "assets": [
+    {
+      "name": "Willowbrook_Cottage_01",
+      "label": "Small cottage",
+      "category": "building",
+      "origin": "base center",
+      "files": [
+        {
+          "file": "assets/Willowbrook_Cottage_01_LOD0.glb",
+          "triangles": 2957,
+          "bytes": 233256,
+          "dimensions_blender_m": [
+            4.82,
+            4.39,
+            4.515
+          ],
+          "primitives": 2
+        },
+        {
+          "file": "assets/Willowbrook_Cottage_01_LOD1.glb",
+          "triangles": 1268,
+          "bytes": 101180,
+          "dimensions_blender_m": [
+            4.82,
+            4.39,
+            4.515
+          ],
+          "primitives": 2
+        },
+        {
+          "file": "colliders/Willowbrook_Cottage_01_COL.glb",
+          "triangles": 36,
+          "bytes": 3556,
+          "dimensions_blender_m": [
+            4.05,
+            3.82,
+            2.62
+          ],
+          "primitives": 1
+        }
+      ]
+    },
+    {
+      "name": "Willowbrook_Cottage_02",
+      "label": "Medium cottage",
+      "category": "building",
+      "files": [
+        {
+          "file": "assets/Willowbrook_Cottage_02_LOD0.glb",
+          "triangles": 3284,
+          "primitives": 2,
+          "bytes": 258156
+        },
+        {
+          "file": "assets/Willowbrook_Cottage_02_LOD1.glb",
+          "triangles": 1776,
+          "primitives": 2,
+          "bytes": 140532
+        },
+        {
+          "file": "colliders/Willowbrook_Cottage_02_COL.glb",
+          "triangles": 24,
+          "primitives": 1,
+          "bytes": 2172
+        }
+      ],
+      "origin": "base center"
+    },
+    {
+      "name": "Willowbrook_Carpenter_Workshop",
+      "label": "Carpenter workshop",
+      "category": "building",
+      "files": [
+        {
+          "file": "assets/Willowbrook_Carpenter_Workshop_LOD0.glb",
+          "triangles": 2304,
+          "primitives": 2,
+          "bytes": 181732
+        },
+        {
+          "file": "assets/Willowbrook_Carpenter_Workshop_LOD1.glb",
+          "triangles": 1152,
+          "primitives": 2,
+          "bytes": 91868
+        },
+        {
+          "file": "colliders/Willowbrook_Carpenter_Workshop_COL.glb",
+          "triangles": 84,
+          "primitives": 1,
+          "bytes": 5436
+        }
+      ],
+      "origin": "base center"
+    },
+    {
+      "name": "Willowbrook_Windmill",
+      "label": "Windmill",
+      "category": "windmill",
+      "files": [
+        {
+          "file": "assets/Willowbrook_Windmill_LOD0.glb",
+          "triangles": 2124,
+          "primitives": 3,
+          "bytes": 166296,
+          "rotor_node": "Windmill_Rotor",
+          "rotor_translation_gltf": [
+            0,
+            5.199999809265137,
+            1.7400000095367432
+          ]
+        },
+        {
+          "file": "assets/Willowbrook_Windmill_LOD1.glb",
+          "triangles": 788,
+          "primitives": 3,
+          "bytes": 62656,
+          "rotor_node": "Windmill_Rotor.001",
+          "rotor_translation_gltf": [
+            0,
+            5.199999809265137,
+            1.7400000095367432
+          ]
+        },
+        {
+          "file": "colliders/Willowbrook_Windmill_COL.glb",
+          "triangles": 76,
+          "primitives": 1,
+          "bytes": 4792
+        }
+      ],
+      "origin": "base center"
+    },
+    {
+      "name": "Willowbrook_Fence",
+      "label": "Wooden fence",
+      "category": "prop",
+      "files": [
+        {
+          "file": "assets/Willowbrook_Fence_LOD0.glb",
+          "triangles": 120,
+          "primitives": 1,
+          "bytes": 10536
+        },
+        {
+          "file": "colliders/Willowbrook_Fence_COL.glb",
+          "triangles": 12,
+          "primitives": 1,
+          "bytes": 1468
+        }
+      ],
+      "origin": "base center"
+    },
+    {
+      "name": "Willowbrook_Street_Lantern",
+      "label": "Street lantern",
+      "category": "prop",
+      "files": [
+        {
+          "file": "assets/Willowbrook_Street_Lantern_LOD0.glb",
+          "triangles": 176,
+          "primitives": 2,
+          "bytes": 15512
+        },
+        {
+          "file": "colliders/Willowbrook_Street_Lantern_COL.glb",
+          "triangles": 12,
+          "primitives": 1,
+          "bytes": 1536
+        }
+      ],
+      "origin": "base center"
+    },
+    {
+      "name": "Willowbrook_Crate",
+      "label": "Wooden crate",
+      "category": "prop",
+      "files": [
+        {
+          "file": "assets/Willowbrook_Crate_LOD0.glb",
+          "triangles": 396,
+          "primitives": 1,
+          "bytes": 32072
+        },
+        {
+          "file": "colliders/Willowbrook_Crate_COL.glb",
+          "triangles": 12,
+          "primitives": 1,
+          "bytes": 1484
+        }
+      ],
+      "origin": "base center"
+    },
+    {
+      "name": "Willowbrook_Barrel",
+      "label": "Wooden barrel",
+      "category": "prop",
+      "files": [
+        {
+          "file": "assets/Willowbrook_Barrel_LOD0.glb",
+          "triangles": 380,
+          "primitives": 1,
+          "bytes": 28536
+        },
+        {
+          "file": "colliders/Willowbrook_Barrel_COL.glb",
+          "triangles": 28,
+          "primitives": 1,
+          "bytes": 2196
+        }
+      ],
+      "origin": "base center"
+    },
+    {
+      "name": "Willowbrook_Bridge_Broken",
+      "label": "Broken bridge",
+      "category": "bridge",
+      "files": [
+        {
+          "file": "assets/Willowbrook_Bridge_Broken_LOD0.glb",
+          "triangles": 800,
+          "primitives": 1,
+          "bytes": 60456
+        },
+        {
+          "file": "assets/Willowbrook_Bridge_Broken_LOD1.glb",
+          "triangles": 376,
+          "primitives": 1,
+          "bytes": 29388
+        },
+        {
+          "file": "colliders/Willowbrook_Bridge_Broken_COL.glb",
+          "triangles": 96,
+          "primitives": 1,
+          "bytes": 6092
+        }
+      ],
+      "origin": "base center"
+    },
+    {
+      "name": "Willowbrook_Bridge_Repaired",
+      "label": "Repaired bridge",
+      "category": "bridge",
+      "files": [
+        {
+          "file": "assets/Willowbrook_Bridge_Repaired_LOD0.glb",
+          "triangles": 896,
+          "primitives": 1,
+          "bytes": 67944
+        },
+        {
+          "file": "assets/Willowbrook_Bridge_Repaired_LOD1.glb",
+          "triangles": 472,
+          "primitives": 1,
+          "bytes": 36884
+        },
+        {
+          "file": "colliders/Willowbrook_Bridge_Repaired_COL.glb",
+          "triangles": 96,
+          "primitives": 1,
+          "bytes": 6096
+        }
+      ],
+      "origin": "base center"
+    },
+    {
+      "name": "Willowbrook_Cave_Entrance",
+      "label": "Cave entrance",
+      "category": "cave",
+      "files": [
+        {
+          "file": "assets/Willowbrook_Cave_Entrance_LOD0.glb",
+          "triangles": 356,
+          "primitives": 1,
+          "bytes": 28528
+        },
+        {
+          "file": "assets/Willowbrook_Cave_Entrance_LOD1.glb",
+          "triangles": 248,
+          "primitives": 1,
+          "bytes": 20104
+        },
+        {
+          "file": "colliders/Willowbrook_Cave_Entrance_COL.glb",
+          "triangles": 96,
+          "primitives": 1,
+          "bytes": 6060
+        }
+      ],
+      "origin": "base center"
+    }
+  ]
+}
