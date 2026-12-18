@@ -16,8 +16,18 @@ import type {
 import {
   createFoliageWindUniforms,
   createWindFoliageMaterial,
+  type FoliageTwilightOptions,
   type FoliageWindUniforms,
 } from "./TerrainShader";
+
+export interface VegetationSystemOptions {
+  twilight?: FoliageTwilightOptions;
+  billboardTint?: string;
+  speciesTints?: Partial<Record<VegetationAssetKey, string>>;
+  playableBounds?: { maxAbsX: number; minZ: number };
+  /** Optional 0..1 ecological clustering bias (favors village road shoulders, fences & cottage yards). */
+  roadEdgeBias?: (x: number, z: number) => number;
+}
 
 interface TreeSlot {
   position: THREE.Vector3;
@@ -43,6 +53,10 @@ interface FloraSpeciesBatch {
   mesh: THREE.InstancedMesh;
   material: THREE.MeshStandardMaterial;
   uniforms: FoliageWindUniforms;
+  ownsMaterial: boolean;
+  center: THREE.Vector3;
+  radius: number;
+  fadeEnd: number;
   totalCount: number;
   activeCount: number;
 }
@@ -99,6 +113,7 @@ export class VegetationSystem {
   private readonly treeBatches: TreeSpeciesBatch[] = [];
   private readonly floraBatches: FloraSpeciesBatch[] = [];
   private readonly treeWindUniforms: FoliageWindUniforms;
+  private readonly options?: VegetationSystemOptions;
   private treeShadowMesh: THREE.InstancedMesh | null = null;
   private treeShadowTex: THREE.CanvasTexture | null = null;
 
@@ -125,8 +140,10 @@ export class VegetationSystem {
     portalPos: [number, number, number],
     physics: PhysicsWorld,
     shadowBoundsRadius = 12,
+    options?: VegetationSystemOptions,
   ) {
     this.group.name = "VegetationSystem";
+    this.options = options;
     this.treeWindUniforms = createFoliageWindUniforms(0.7, 2.6, 0.11, 140, 180);
 
     this.buildTrees(vegAssets, legacyTreeAsset, trees, physics, shadowBoundsRadius);
@@ -159,8 +176,9 @@ export class VegetationSystem {
     });
 
     // Grounded contact shadow discs under playable-zone trees (1 shared draw call)
+    const minPlayZ = this.options?.playableBounds?.minZ ?? -65;
     const playableTrees = placements.filter(
-      (p) => Math.abs(p.position[0]) < shadowBoundsRadius && p.position[2] > -65,
+      (p) => Math.abs(p.position[0]) < shadowBoundsRadius && p.position[2] > minPlayZ,
     );
     if (playableTrees.length > 0) {
       this.treeShadowTex = this.createSoftShadowDiscTexture();
@@ -230,7 +248,12 @@ export class VegetationSystem {
         `tree-${variety}`,
         "bottom",
         3.1,
+        this.options?.twilight,
       );
+      const spTint = this.options?.speciesTints?.[variety as VegetationAssetKey];
+      if (spTint) {
+        nearMat.color.multiply(new THREE.Color(spTint));
+      }
       const nearMesh = new THREE.InstancedMesh(geometry, nearMat, list.length);
       nearMesh.castShadow = true;
       nearMesh.receiveShadow = true;
@@ -240,6 +263,7 @@ export class VegetationSystem {
       bbGeo.translate(0, bbCenterY, 0);
       const bbMat = new THREE.MeshBasicMaterial({
         map: bbTex,
+        color: this.options?.billboardTint ?? "#ffffff",
         alphaTest: 0.45,
         side: THREE.DoubleSide,
       });
@@ -311,21 +335,41 @@ export class VegetationSystem {
         `bush-${variety}`,
         "bottom",
         0.82,
+        this.options?.twilight
+          ? {
+              ...this.options.twilight,
+              rimStrength: (this.options.twilight.rimStrength ?? 0.65) * 0.72,
+              baseDarken: 0.78,
+              instanceColorVariation: 0.1,
+            }
+          : undefined,
       );
+      const spTint = this.options?.speciesTints?.[variety];
+      if (spTint) {
+        mat.color.multiply(new THREE.Color(spTint));
+      }
       const mesh = new THREE.InstancedMesh(asset.primaryGeometry, mat, list.length);
       mesh.castShadow = false;
       mesh.receiveShadow = true;
       mesh.frustumCulled = false;
 
+      const bBox = new THREE.Box3();
       list.forEach((p, idx) => {
         const scale = p.scale ?? 1;
         const rotY = p.rotationY ?? 0;
         this.tmpPos.set(...p.position);
+        bBox.expandByPoint(this.tmpPos);
         this.tmpQuat.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, rotY);
         this.tmpScale.setScalar(scale);
         this.tmpMat.compose(this.tmpPos, this.tmpQuat, this.tmpScale);
         mesh.setMatrixAt(idx, this.tmpMat);
       });
+      bBox.expandByScalar(1.8);
+      const bSphere = new THREE.Sphere();
+      bBox.getBoundingSphere(bSphere);
+      mesh.boundingSphere = bSphere;
+      mesh.boundingBox = bBox;
+      mesh.frustumCulled = true;
       mesh.instanceMatrix.needsUpdate = true;
       this.group.add(mesh);
 
@@ -335,6 +379,10 @@ export class VegetationSystem {
         mesh,
         material: mat,
         uniforms,
+        ownsMaterial: true,
+        center: bSphere.center.clone(),
+        radius: bSphere.radius,
+        fadeEnd: 76,
         totalCount: list.length,
         activeCount: list.length,
       });
@@ -455,13 +503,15 @@ export class VegetationSystem {
     const pt = new THREE.Vector3();
     const subPt = new THREE.Vector3();
 
-    // 1. Cohesive sunlit wildflower patches (4 species: Daisy, Sunburst, Lavender, Azure)
-    const flowerPatchTargets = 28;
+    // 1. Cohesive sunlit/twilight wildflower patches (4 species: Daisy, Sunburst, Lavender, Azure)
+    const roadBias = this.options?.roadEdgeBias;
+    const flowerPatchTargets = roadBias ? 58 : 28;
     let patchesBuilt = 0;
-    for (let attempt = 0; attempt < 260 && patchesBuilt < flowerPatchTargets; attempt++) {
+    for (let attempt = 0; attempt < flowerPatchTargets * 14 && patchesBuilt < flowerPatchTargets; attempt++) {
       const tri = pickTri();
       samplePointOnTri(tri, pt);
       if (this.isExcluded(pt.x, pt.z, exclusions)) continue;
+      if (roadBias && rng() > roadBias(pt.x, pt.z)) continue;
 
       const species = FLOWER_KEYS[patchesBuilt % FLOWER_KEYS.length];
       patchesBuilt += 1;
@@ -469,18 +519,61 @@ export class VegetationSystem {
       const bloomsInPatch = 3 + Math.floor(rng() * 3); // 3–5 clustered blooms
       for (let b = 0; b < bloomsInPatch; b++) {
         const ang = rng() * Math.PI * 2;
-        const rad = b === 0 ? 0 : 0.24 + rng() * 0.62;
+        const rad = b === 0 ? 0 : 0.22 + rng() * 0.65;
         const fx = pt.x + Math.cos(ang) * rad;
         const fz = pt.z + Math.sin(ang) * rad;
         if (this.isExcluded(fx, fz, exclusions)) continue;
         if (!findSurfaceAtXZ(fx, fz, subPt)) continue;
-        pushInstance(species, subPt, 0.44 + rng() * 0.24, rng() * Math.PI * 2);
+        pushInstance(species, subPt, 0.44 + rng() * 0.26, rng() * Math.PI * 2);
+      }
+    }
+
+    // 1.5. Road-shoulder & cottage-yard storybook Mushroom + Fern ecological groupings
+    if (roadBias) {
+      let roadGroves = 0;
+      for (let attempt = 0; attempt < 620 && roadGroves < 28; attempt++) {
+        const tri = pickTri();
+        samplePointOnTri(tri, pt);
+        if (this.isExcluded(pt.x, pt.z, exclusions)) continue;
+        // Prioritize cozy near-road shoulders and yard corners!
+        if (roadBias(pt.x, pt.z) < 0.78) continue;
+        roadGroves += 1;
+
+        // 1–2 lush ferns framing the mushroom clump
+        const fernN = 1 + (roadGroves % 2);
+        for (let f = 0; f < fernN; f++) {
+          const ang = rng() * Math.PI * 2;
+          const r = 0.25 + rng() * 0.55;
+          const fx = pt.x + Math.cos(ang) * r;
+          const fz = pt.z + Math.sin(ang) * r;
+          if (this.isExcluded(fx, fz, exclusions)) continue;
+          if (!findSurfaceAtXZ(fx, fz, subPt)) continue;
+          pushInstance(f === 0 ? "Plant_Fern" : "Plant_Broadleaf", subPt, 0.56 + rng() * 0.32, rng() * Math.PI * 2, -0.02);
+        }
+
+        // 2–3 storybook mushrooms (favoring iconic red & cluster mushrooms along lane shoulders!)
+        const mushN = 2 + Math.floor(rng() * 2);
+        const mSpecies: MushroomVarietyKey =
+          roadGroves % 3 === 0
+            ? "Mushroom_Red"
+            : MUSHROOM_KEYS[roadGroves % MUSHROOM_KEYS.length];
+        for (let m = 0; m < mushN; m++) {
+          const ang = rng() * Math.PI * 2;
+          const r = m === 0 ? 0.08 : 0.24 + rng() * 0.44;
+          const mx = pt.x + Math.cos(ang) * r;
+          const mz = pt.z + Math.sin(ang) * r;
+          if (this.isExcluded(mx, mz, exclusions)) continue;
+          if (!findSurfaceAtXZ(mx, mz, subPt)) continue;
+          pushInstance(mSpecies, subPt, 0.4 + rng() * 0.24, rng() * Math.PI * 2);
+        }
       }
     }
 
     // 2. Tree-root ecological shade clusters (Mushrooms + Ferns + Broadleaf around playable trees!)
+    const maxPlayX = this.options?.playableBounds?.maxAbsX ?? 12;
+    const minPlayZ = this.options?.playableBounds?.minZ ?? -65;
     const playableTrees = trees.filter(
-      (t) => Math.abs(t.position[0]) < 12 && t.position[2] > -65,
+      (t) => Math.abs(t.position[0]) < maxPlayX && t.position[2] > minPlayZ,
     );
     playableTrees.forEach((tree, tIdx) => {
       const tx = tree.position[0];
@@ -526,21 +619,22 @@ export class VegetationSystem {
       minS: number;
       maxS: number;
     }[] = [
-      { key: "Plant_Grass_Tuft", target: 120, minS: 0.72, maxS: 1.22 },
-      { key: "Plant_Fern", target: 28, minS: 0.48, maxS: 0.78 },
-      { key: "Plant_Broadleaf", target: 36, minS: 0.42, maxS: 0.72 },
-      { key: "Mushroom_Red", target: 8, minS: 0.34, maxS: 0.54 },
-      { key: "Mushroom_Golden", target: 8, minS: 0.36, maxS: 0.56 },
-      { key: "Mushroom_Amethyst", target: 8, minS: 0.36, maxS: 0.56 },
-      { key: "Mushroom_Cluster", target: 10, minS: 0.42, maxS: 0.64 },
+      { key: "Plant_Grass_Tuft", target: roadBias ? 185 : 120, minS: 0.72, maxS: 1.28 },
+      { key: "Plant_Fern", target: roadBias ? 48 : 28, minS: 0.5, maxS: 0.86 },
+      { key: "Plant_Broadleaf", target: roadBias ? 52 : 36, minS: 0.46, maxS: 0.78 },
+      { key: "Mushroom_Red", target: roadBias ? 16 : 8, minS: 0.36, maxS: 0.58 },
+      { key: "Mushroom_Golden", target: roadBias ? 12 : 8, minS: 0.36, maxS: 0.56 },
+      { key: "Mushroom_Amethyst", target: roadBias ? 12 : 8, minS: 0.36, maxS: 0.56 },
+      { key: "Mushroom_Cluster", target: roadBias ? 14 : 10, minS: 0.42, maxS: 0.66 },
     ];
 
     for (const spec of extraScatterSpecs) {
       let placed = 0;
-      for (let a = 0; a < spec.target * 5 && placed < spec.target; a++) {
+      for (let a = 0; a < spec.target * 8 && placed < spec.target; a++) {
         const tri = pickTri();
         samplePointOnTri(tri, pt);
         if (this.isExcluded(pt.x, pt.z, exclusions)) continue;
+        if (roadBias && rng() > roadBias(pt.x, pt.z)) continue;
         const s = spec.minS + rng() * (spec.maxS - spec.minS);
         pushInstance(spec.key, pt, s, rng() * Math.PI * 2);
         placed += 1;
@@ -583,27 +677,66 @@ export class VegetationSystem {
         `flora-${key}`,
         "bottom",
         0.65,
+        this.options?.twilight
+          ? {
+              ...this.options.twilight,
+              rimStrength: (this.options.twilight.rimStrength ?? 0.6) * 0.55,
+              baseDarken: 0.84,
+              instanceColorVariation: 0.1,
+            }
+          : undefined,
       );
-      const mesh = new THREE.InstancedMesh(asset.primaryGeometry, mat, matrices.length);
-      mesh.castShadow = false;
-      mesh.receiveShadow = true;
-      mesh.frustumCulled = false;
-
-      for (let i = 0; i < matrices.length; i++) {
-        mesh.setMatrixAt(i, matrices[i]);
+      const spTint = this.options?.speciesTints?.[key];
+      if (spTint) {
+        mat.color.multiply(new THREE.Color(spTint));
       }
-      mesh.instanceMatrix.needsUpdate = true;
-      this.group.add(mesh);
+      // Partition each 3D ground flora species into 3 spatial Z-zones sharing 1 material & geometry!
+      // Offscreen / distant zones skip GPU vertex submission completely (frustum + distance culled!).
+      const zoneBuckets: THREE.Matrix4[][] = [[], [], []];
+      for (let i = 0; i < matrices.length; i++) {
+        const z = matrices[i].elements[14];
+        const zi = z > -16 ? 0 : z > -54 ? 1 : 2;
+        zoneBuckets[zi].push(matrices[i]);
+      }
 
-      this.floraBatches.push({
-        key,
-        category: asset.category as FloraSpeciesBatch["category"],
-        mesh,
-        material: mat,
-        uniforms,
-        totalCount: matrices.length,
-        activeCount: matrices.length,
-      });
+      let materialOwnerAssigned = false;
+      const zBox = new THREE.Box3();
+      const zPt = new THREE.Vector3();
+      for (const zList of zoneBuckets) {
+        if (zList.length === 0) continue;
+        zBox.makeEmpty();
+        const mesh = new THREE.InstancedMesh(asset.primaryGeometry, mat, zList.length);
+        mesh.castShadow = false;
+        mesh.receiveShadow = true;
+        for (let i = 0; i < zList.length; i++) {
+          mesh.setMatrixAt(i, zList[i]);
+          zPt.set(zList[i].elements[12], zList[i].elements[13], zList[i].elements[14]);
+          zBox.expandByPoint(zPt);
+        }
+        zBox.expandByScalar(1.2);
+        const zSphere = new THREE.Sphere();
+        zBox.getBoundingSphere(zSphere);
+        mesh.boundingSphere = zSphere;
+        mesh.boundingBox = zBox.clone();
+        mesh.frustumCulled = true;
+        mesh.instanceMatrix.needsUpdate = true;
+        this.group.add(mesh);
+
+        this.floraBatches.push({
+          key,
+          category: asset.category as FloraSpeciesBatch["category"],
+          mesh,
+          material: mat,
+          uniforms,
+          ownsMaterial: !materialOwnerAssigned,
+          center: zSphere.center.clone(),
+          radius: zSphere.radius,
+          fadeEnd: 46,
+          totalCount: zList.length,
+          activeCount: zList.length,
+        });
+        materialOwnerAssigned = true;
+      }
     }
   }
 
@@ -631,13 +764,21 @@ export class VegetationSystem {
     mesh.receiveShadow = false;
     mesh.frustumCulled = false;
 
+    const vBox = new THREE.Box3();
     placements.forEach((v, idx) => {
       this.tmpPos.set(...v.position);
+      vBox.expandByPoint(this.tmpPos);
       this.tmpQuat.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, v.rotationY ?? 0);
       this.tmpScale.setScalar(v.scale ?? 1.0);
       this.tmpMat.compose(this.tmpPos, this.tmpQuat, this.tmpScale);
       mesh.setMatrixAt(idx, this.tmpMat);
     });
+    vBox.expandByScalar(2.2);
+    const vSphere = new THREE.Sphere();
+    vBox.getBoundingSphere(vSphere);
+    mesh.boundingSphere = vSphere;
+    mesh.boundingBox = vBox;
+    mesh.frustumCulled = true;
     mesh.instanceMatrix.needsUpdate = true;
     this.group.add(mesh);
 
@@ -647,6 +788,10 @@ export class VegetationSystem {
       mesh,
       material: mat,
       uniforms,
+      ownsMaterial: true,
+      center: vSphere.center.clone(),
+      radius: vSphere.radius,
+      fadeEnd: 64,
       totalCount: placements.length,
       activeCount: placements.length,
     });
@@ -795,6 +940,7 @@ export class VegetationSystem {
       fb.activeCount = Math.min(fb.totalCount, Math.floor(fb.totalCount * density));
       fb.mesh.count = fb.activeCount;
       fb.mesh.visible = fb.activeCount > 0;
+      fb.fadeEnd = fadeEnd;
       fb.uniforms.uWindStrength.value = windAmt;
       fb.uniforms.uFadeStart.value = fadeStart;
       fb.uniforms.uFadeEnd.value = fadeEnd;
@@ -838,6 +984,17 @@ export class VegetationSystem {
     this.lodRefreshAccum += dt;
     if (this.lodRefreshAccum < 0.08) return;
     this.lodRefreshAccum = 0;
+
+    // Distance-cull spatial flora chunks beyond their fadeEnd radius (zero wasted distant vertex work!)
+    for (let i = 0; i < this.floraBatches.length; i++) {
+      const fb = this.floraBatches[i];
+      if (fb.activeCount <= 0) {
+        fb.mesh.visible = false;
+        continue;
+      }
+      const maxD = fb.radius + fb.fadeEnd + 4.0;
+      fb.mesh.visible = fb.center.distanceToSquared(cameraPos) <= maxD * maxD;
+    }
 
     // Hysteresis prevents LOD pop-in/pop-out flickering right on distance boundaries
     const enterBbSq = (this.treeLodDist + 2.8) ** 2;
@@ -891,7 +1048,7 @@ export class VegetationSystem {
     this.treeBatches.length = 0;
 
     for (const fb of this.floraBatches) {
-      fb.material.dispose();
+      if (fb.ownsMaterial) fb.material.dispose();
     }
     this.floraBatches.length = 0;
 

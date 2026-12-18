@@ -1,14 +1,20 @@
+import * as THREE from "three";
+import { APLUS_CHECKPOINT_LOGO } from "../config/assetRegistry";
 import type { MapLandmarkSpec } from "../config/missions/mission01";
 import { presetDefaultsForGraphics } from "../engine/QualityManager";
 import { cloneBindings, formatKeyCodeLabel } from "../engine/SaveManager";
 import type { InputManager } from "../gameplay/InputManager";
 import type {
   ActiveWorldMode,
+  BreathAccessibilityMode,
+  BreathHudSnapshot,
   CompletionSummary,
   ControlAction,
+  CustomMapMarker,
   DebugMetrics,
   DialogueLine,
   GameMode,
+  HintAssistanceMode,
   HintTextSize,
   InteractionPrompt,
   JournalEntry,
@@ -17,13 +23,15 @@ import type {
   LevelProgress,
   Mission01Flags,
   MissionObjectiveState,
+  MissionTaskBoard,
   QualityPreset,
   ShadowQualityOption,
   TutorialHint,
   UserSettings,
   Vec3Tuple,
 } from "../types/game";
-import { RIVER_CENTERLINE } from "../world/WillowbrookTerrain";
+import { RIVER_CENTERLINE, SILENT_POND_CENTER } from "../world/WillowbrookTerrain";
+import { WorldMarkerSystem, type WorldMarkerSpec } from "./WorldMarkerSystem";
 
 export interface GameUICallbacks {
   onStartNewGame: () => void;
@@ -35,8 +43,11 @@ export interface GameUICallbacks {
   onRetryLoad: () => void;
   onDismissTutorial: () => void;
   onReplayTutorial: () => void;
-  onOpenMapJournal: (initialTab?: "map" | "journal") => void;
+  onOpenMapJournal: (initialTab?: "map" | "tasks" | "journal") => void;
   onCloseMapJournal: () => void;
+  onSetCustomMapMarker: (
+    req: { mapX: number; mapZ: number; label: string; landmarkId?: string } | null,
+  ) => CustomMapMarker | null;
   onExamineLanternShell: () => void;
   onTouchLanternCrystal: () => void;
   onCloseLanternInspect: () => void;
@@ -47,6 +58,7 @@ export interface GameUICallbacks {
   onToggleFullscreen: () => void;
   onToggleColliderDebug: () => void;
   onSwitchDevScene: () => void;
+  onRequestHint: () => void;
   onPlayClickSound: () => void;
 }
 
@@ -57,6 +69,9 @@ interface MapRenderSnapshot {
   playerYaw: number;
   lumiPos: Vec3Tuple | null;
   flags: Mission01Flags;
+  activeRegion: "exterior" | "tunnel" | "sanctuary";
+  activeObjectives: WorldMarkerSpec[];
+  customMarker: CustomMapMarker | null;
 }
 
 const ACTION_ROWS: { action: ControlAction; label: string }[] = [
@@ -68,6 +83,8 @@ const ACTION_ROWS: { action: ControlAction; label: string }[] = [
   { action: "run", label: "Run / Sprint" },
   { action: "crouch", label: "Crouch / Slide" },
   { action: "interact", label: "Interact / Inspect" },
+  { action: "dive", label: "Dive Deeper (In Water)" },
+  { action: "ascend", label: "Ascend / Surface (In Water)" },
   { action: "pause", label: "Pause Menu" },
 ];
 
@@ -129,6 +146,13 @@ const MAP_ROADS: [number, number][][] = [
   [[-3.6, -40.5], [-11.8, -46.5], [-12.6, -56.5], [-8.5, -63], [-1.6, -66]],
   [[-0.5, 19.5], [-8.5, 22], [-15.8, 24.4], [-19.5, 24.8]],
   [[-24.8, 25], [-34, 26.5]],
+  // Rescue of the Lost Light open-world trails (Pond Loop, Whispering Grove, Forgotten Shrine)
+  [[0, -81.5], [-8.5, -80.4], [-13.8, -79.2], [-16.8, -83.8]],
+  [[-13.8, -79.2], [-18.2, -92.0], [-25.5, -99.2], [-36.5, -98.2], [-45.5, -84.2]],
+  [[-13.8, -79.2], [-24.8, -69.2], [-35.5, -71.5], [-45.5, -84.2]],
+  [[0, -81.5], [10.2, -78.2], [19.5, -74.8], [26.8, -83.5], [36.5, -81.5], [40.5, -73.0]],
+  [[19.5, -74.8], [25.5, -66.2], [34.8, -65.2], [40.5, -73.0]],
+  [[0, -81.5], [6.4, -92.5], [14.2, -98.5], [23.8, -104.5], [23.5, -112.5], [16.5, -119.5]],
 ];
 
 export class GameUI {
@@ -139,7 +163,9 @@ export class GameUI {
   private readonly worldMode: ActiveWorldMode;
 
   private loadingScreen!: HTMLElement;
+  private loadingSubtitleEl!: HTMLElement;
   private progressFill!: HTMLElement;
+  private progressTrackEl!: HTMLElement;
   private loadingStatus!: HTMLElement;
   private retryLoadBtn!: HTMLButtonElement;
 
@@ -157,6 +183,10 @@ export class GameUI {
   private objectiveEyebrow!: HTMLElement;
   private objectiveTitleEl!: HTMLElement;
   private objectiveDetailEl!: HTMLElement;
+  private objectiveProgressEl!: HTMLElement;
+  private worldMarkers!: WorldMarkerSystem;
+  private hintHudBtn!: HTMLButtonElement;
+  private hintAssistSelect!: HTMLSelectElement;
   private tutorialCard!: HTMLElement;
   private tutorialTitleEl!: HTMLElement;
   private tutorialBodyEl!: HTMLElement;
@@ -171,12 +201,28 @@ export class GameUI {
   private orientationPill!: HTMLElement;
   private toastEl!: HTMLElement;
   private interactPromptEl!: HTMLElement;
+  private interactKeyEl!: HTMLElement;
+  private interactLabelEl!: HTMLElement;
   private desktopHintBar!: HTMLElement;
+  private lastPromptSig = "";
+  private lastTutorialSig = "";
 
   private touchControls!: HTMLElement;
   private joystickZone!: HTMLElement;
   private joystickKnob!: HTMLElement;
   private touchInteractBtn!: HTMLButtonElement;
+  private touchDiveBtn!: HTMLButtonElement;
+  private touchAscendBtn!: HTMLButtonElement;
+
+  // Breath & Moonbreath HUD + gentle fade respawn veil
+  private breathHudEl!: HTMLElement;
+  private breathLabelEl!: HTMLElement;
+  private breathTimerEl!: HTMLElement;
+  private breathFillEl!: HTMLElement;
+  private breathSurfaceHintEl!: HTMLElement;
+  private respawnFadeVeil!: HTMLElement;
+  private lastBreathSig = "";
+  private lastSwimTouchVis = false;
 
   // Story UI: Dialogue Overlay, Lantern Inspect Dialog, Map & Journal Dialog, Mission Complete Dialog
   private dialogueBar!: HTMLElement;
@@ -200,12 +246,20 @@ export class GameUI {
   private mapDialog!: HTMLDialogElement;
   private mapCanvas!: HTMLCanvasElement;
   private mapSelectedNote!: HTMLElement;
+  private mapNextBannerEl!: HTMLElement;
+  private mapQuickTasksEl!: HTMLElement;
+  private mapTasksTabBtn!: HTMLButtonElement;
+  private mapClearPinBtn!: HTMLButtonElement;
+  private tasksListEl!: HTMLElement;
   private journalListEl!: HTMLElement;
   private mapSnapshot: MapRenderSnapshot | null = null;
   private mapZoom = 1.0;
   private mapPanX = 0;
   private mapPanY = 0;
   private mapDragging = false;
+  private mapDragMoved = false;
+  private mapDownX = 0;
+  private mapDownY = 0;
   private mapLastDragX = 0;
   private mapLastDragY = 0;
   private mapUnlocked = false;
@@ -259,6 +313,7 @@ export class GameUI {
   private reducedMotionCheck!: HTMLInputElement;
   private companionHintsCheck!: HTMLInputElement;
   private hintSizeSelect!: HTMLSelectElement;
+  private breathAccessSelect!: HTMLSelectElement;
 
   private activeSettingsTab: "graphics" | "controls" | "mobile" | "audio" = "graphics";
   private capturingAction: ControlAction | null = null;
@@ -310,10 +365,15 @@ export class GameUI {
     this.container.innerHTML = `
       <div class="loading-screen" id="lumora-loading">
         <div class="loading-card">
+          <div class="loading-brand-stage" aria-hidden="true">
+            <div class="loading-brand-halo"></div>
+            <div class="loading-brand-ring"></div>
+            <img src="${APLUS_CHECKPOINT_LOGO.path}" alt="A Plus TV Kids Zone" class="loading-brand-logo" />
+          </div>
           <span class="brand-pill">A Plus TV · Kids Zone</span>
           <h1 class="lumora-wordmark">LUMORA</h1>
-          <p class="loading-sub">${subtitle}</p>
-          <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <p class="loading-sub" id="lumora-loading-sub">${subtitle}</p>
+          <div class="progress-track" id="lumora-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
             <div class="progress-fill" id="lumora-progress-fill"></div>
           </div>
           <p class="loading-status" id="lumora-loading-status">Preparing Willowbrook...</p>
@@ -323,7 +383,10 @@ export class GameUI {
 
       <div class="title-screen is-hidden" id="lumora-title">
         <div class="title-card">
-          <span class="brand-pill">A Plus TV · Kids Zone</span>
+          <span class="brand-pill">
+            <img src="${APLUS_CHECKPOINT_LOGO.path}" alt="" class="brand-pill-logo" aria-hidden="true" />
+            <span>A Plus TV · Kids Zone</span>
+          </span>
           <h1 class="lumora-wordmark">LUMORA</h1>
           <div class="chapter-badge" id="lumora-title-chapter">Mission 01 · A New Beginning</div>
           <p class="story-copy" id="lumora-title-story">
@@ -346,10 +409,11 @@ export class GameUI {
           <div class="objective-card ${this.worldMode === "skyway" ? "is-hidden" : ""}" id="lumora-objective-card" aria-live="polite">
             <div class="objective-eyebrow">
               <span class="objective-dot" aria-hidden="true"></span>
-              <span id="lumora-objective-eyebrow">Current Objective</span>
+              <span id="lumora-objective-eyebrow">MAIN QUEST · THE LOST LIGHT</span>
             </div>
             <div class="objective-title" id="lumora-objective-title">Explore Willowbrook</div>
             <div class="objective-detail" id="lumora-objective-detail">Follow the dawn lane through the village.</div>
+            <div class="objective-progress is-hidden" id="lumora-objective-progress"></div>
           </div>
 
           <div class="tutorial-hint-card is-hidden" id="lumora-tutorial-card" role="status">
@@ -370,7 +434,8 @@ export class GameUI {
         </div>
 
         <div class="hud-group">
-          <button type="button" class="hud-btn hud-btn-map is-hidden" id="btn-map" aria-label="Open Regional Map and Journal">Map</button>
+          <button type="button" class="hud-btn hud-btn-hint" id="btn-hint" aria-label="Show Progressive Hint">Hint</button>
+          <button type="button" class="hud-btn hud-btn-map is-hidden" id="btn-map" aria-label="Open World Map and Remaining Tasks">Map [M]</button>
           <button type="button" class="hud-btn" id="btn-mute" aria-label="Toggle Sound">SFX</button>
           ${canFullscreen ? '<button type="button" class="hud-btn" id="btn-fullscreen" aria-label="Toggle Fullscreen">Full</button>' : ""}
           ${this.isDev ? '<button type="button" class="hud-btn" id="btn-debug-toggle" aria-label="Toggle Debug Overlay">DBG</button>' : ""}
@@ -388,7 +453,7 @@ export class GameUI {
       <div class="toast" id="lumora-toast" role="status" aria-live="polite"></div>
 
       <div class="interact-prompt is-hidden" id="lumora-interact-prompt">
-        <span class="interact-key" id="lumora-interact-key">E</span>
+        <span class="interact-key" id="lumora-interact-key">F</span>
         <span id="lumora-interact-label">Inspect</span>
       </div>
 
@@ -412,11 +477,26 @@ export class GameUI {
         </div>
       </section>
 
+      <div class="breath-hud is-hidden" id="lumora-breath-hud" aria-live="polite">
+        <div class="breath-hud-head">
+          <span class="breath-hud-label" id="lumora-breath-label">Breath</span>
+          <span class="breath-hud-timer" id="lumora-breath-timer">30s</span>
+        </div>
+        <div class="breath-track">
+          <div class="breath-fill" id="lumora-breath-fill" style="width:100%;"></div>
+        </div>
+        <div class="breath-surface-hint is-hidden" id="lumora-breath-hint">Swim up to the surface</div>
+      </div>
+
+      <div class="respawn-fade-veil" id="lumora-respawn-veil" aria-hidden="true"></div>
+
       <div class="touch-controls is-hidden" id="lumora-touch-controls">
         <div class="joystick-zone" id="lumora-joystick" aria-label="Movement Joystick">
           <div class="joystick-knob" id="lumora-joystick-knob"></div>
         </div>
         <div class="touch-actions">
+          <button type="button" class="touch-btn touch-btn-swim is-hidden" id="touch-ascend">ASCEND</button>
+          <button type="button" class="touch-btn touch-btn-swim is-hidden" id="touch-dive">DIVE</button>
           <button type="button" class="touch-btn touch-btn-interact is-hidden" id="touch-interact">INSPECT</button>
           <button type="button" class="touch-btn touch-btn-jump" id="touch-jump">JUMP</button>
         </div>
@@ -450,40 +530,57 @@ export class GameUI {
         </div>
       </dialog>
 
-      <!-- Part 06: Interactive Top-Down Willowbrook Regional Map & Adventure Journal -->
+      <!-- Interactive World Map, Remaining Tasks & Adventure Journal (M Key) -->
       <dialog class="lumora-dialog lumora-dialog-wide" id="lumora-map-dialog" aria-labelledby="map-dialog-title">
-        <h1 id="map-dialog-title">Willowbrook Regional Map &amp; Journal</h1>
-        <p class="dialog-sub">Drag to pan, tap any landmark for notes, or read Kiro's story log.</p>
-        <div class="map-tabs" role="tablist">
-          <button type="button" class="tab-btn is-active" role="tab" aria-selected="true" data-map-tab="map" autofocus>Regional Map</button>
-          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-map-tab="journal">Adventure Journal</button>
+        <div class="map-dialog-header">
+          <div>
+            <h1 id="map-dialog-title">Willowbrook Map &amp; Tasks</h1>
+            <p class="dialog-sub">Click anywhere on the map to place a marker &amp; follow its direction in the world.</p>
+          </div>
+          <span class="map-shortcut-pill">Press M to Toggle</span>
+        </div>
+
+        <div class="map-next-banner" id="lumora-map-next-banner"></div>
+
+        <div class="map-tabs map-tabs-3" role="tablist">
+          <button type="button" class="tab-btn is-active" role="tab" aria-selected="true" data-map-tab="map" autofocus>World Map</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-map-tab="tasks" id="tab-map-tasks">Tasks</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-map-tab="journal">Journal</button>
         </div>
 
         <div id="map-panel-map">
           <div class="map-viewport-wrap">
-            <canvas class="map-canvas" id="lumora-map-canvas" width="620" height="310"></canvas>
+            <canvas class="map-canvas" id="lumora-map-canvas" width="680" height="320"></canvas>
             <div class="map-zoom-bar">
+              <button type="button" class="map-zoom-btn map-clear-pin-btn is-hidden" id="btn-map-clear-pin" aria-label="Clear Custom Map Marker">Clear Pin</button>
               <button type="button" class="map-zoom-btn" id="btn-map-zoom-in" aria-label="Zoom In">+</button>
               <button type="button" class="map-zoom-btn" id="btn-map-zoom-out" aria-label="Zoom Out">−</button>
               <button type="button" class="map-zoom-btn" id="btn-map-reset" aria-label="Reset Map View">Reset</button>
             </div>
           </div>
           <div class="map-legend">
+            <span class="map-legend-item"><span class="map-dot map-dot-custom"></span>Your Pin</span>
+            <span class="map-legend-item"><span class="map-dot map-dot-target"></span>Next Target</span>
             <span class="map-legend-item"><span class="map-dot" style="background:#ffe07a;"></span>Kiro</span>
-            <span class="map-legend-item"><span class="map-dot" style="background:#74f0ff;"></span>Lumi / Lantern</span>
-            <span class="map-legend-item"><span class="map-dot" style="background:#56d89e;"></span>Lightstone</span>
-            <span class="map-legend-item"><span class="map-dot" style="background:#f08866;"></span>Damaged Bridge</span>
+            <span class="map-legend-item"><span class="map-dot" style="background:#74f0ff;"></span>Lumi / Magic</span>
+            <span class="map-legend-item"><span class="map-dot" style="background:#56d89e;"></span>Lightstone / Done</span>
           </div>
           <div class="map-selected-note" id="lumora-map-note">
-            Damaged River Bridge (Southwest) — Washed-out crossing leading toward the wider Lumora lands.
+            Click any landmark on the map for details, or scroll / use + and − to zoom.
           </div>
+          <div class="map-quick-tasks" id="lumora-map-quick-tasks"></div>
+        </div>
+
+        <div id="map-panel-tasks" class="is-hidden">
+          <div class="tasks-board-wrap" id="lumora-tasks-list"></div>
         </div>
 
         <div id="map-panel-journal" class="is-hidden">
           <div class="journal-list" id="lumora-journal-list"></div>
         </div>
 
-        <div class="dialog-actions">
+        <div class="dialog-actions map-dialog-footer">
+          <span class="map-footer-hint">Press M or Esc to return to gameplay</span>
           <button type="button" class="btn-primary" id="btn-map-close">Close Map</button>
         </div>
       </dialog>
@@ -681,6 +778,30 @@ export class GameUI {
             </select>
           </div>
 
+          <div class="setting-row setting-row-inline">
+            <div>
+              <label for="opt-hint-assist">World Guidance Markers</label>
+              <p class="setting-help">Controls how strongly objective &amp; destination markers appear (Hint button always works).</p>
+            </div>
+            <select class="setting-select" id="opt-hint-assist">
+              <option value="minimal">Minimal (On Hint Press Only)</option>
+              <option value="guided">Guided (Balanced Exploration)</option>
+              <option value="direct">Direct (Clear Waypoints)</option>
+            </select>
+          </div>
+
+          <div class="setting-row setting-row-inline">
+            <div>
+              <label for="opt-breath-access">Underwater Breath Accessibility</label>
+              <p class="setting-help">Normal swimming breath capacity (Moonbreath resonance still required for the Hidden Sanctuary seal).</p>
+            </div>
+            <select class="setting-select" id="opt-breath-access">
+              <option value="standard">Standard (30s)</option>
+              <option value="extended">Extended (60s)</option>
+              <option value="unlimited">Unlimited Normal Breath</option>
+            </select>
+          </div>
+
           <button type="button" class="btn-secondary" id="btn-replay-hints" style="width:100%;">
             Replay Tutorial Hints
           </button>
@@ -710,19 +831,23 @@ export class GameUI {
       <!-- Mission 01 Complete Card (Part 06 — The Journey Begins) -->
       <dialog class="lumora-dialog" id="lumora-mission-complete" aria-labelledby="mission-complete-title" style="text-align:center;">
         <span class="milestone-badge">Mission 01 · A New Beginning</span>
-        <h1 id="mission-complete-title">A New Beginning — Complete</h1>
+        <h1 id="mission-complete-title">A NEW BEGINNING — COMPLETE</h1>
+        <p class="dialog-sub" style="font-style:italic;color:#ffe69b;font-weight:600;margin-bottom:8px;">
+          "Every journey begins with a little light."
+        </p>
         <p class="dialog-sub">
-          Lumi has awakened, Elder Rowan has shared his map, and Willowbrook's Village Lightstone shines brightly. The damaged river bridge to the southwest awaits the next chapter.
+          Lumi is free at your side, Elder Rowan has shared his regional map, and Willowbrook's Village Lightstone shines brightly. The damaged river bridge to the southwest awaits the next chapter.
         </p>
         <div class="reward-list">
-          <div class="reward-item"><span class="reward-check">✓</span><span>Companion Lumi joined your journey</span></div>
-          <div class="reward-item"><span class="reward-check">✓</span><span>Willowbrook Regional Map &amp; Adventure Journal unlocked</span></div>
-          <div class="reward-item"><span class="reward-check">✓</span><span>Official Village Square Lightstone checkpoint activated</span></div>
-          <div class="reward-item"><span class="reward-check">✓</span><span>Damaged River Bridge destination revealed to the southwest</span></div>
+          <div class="reward-item"><span class="reward-check">✓</span><span>The Hidden Sanctuary awakened &amp; all 3 Light Fragments restored</span></div>
+          <div class="reward-item"><span class="reward-check">✓</span><span>Companion Lumi rescued and flying beside Kiro</span></div>
+          <div class="reward-item"><span class="reward-check">✓</span><span>Complete Adventure Journal &amp; Willowbrook Regional Map updated</span></div>
+          <div class="reward-item"><span class="reward-check">✓</span><span>Official Village Square A Plus TV Lightstone activated</span></div>
         </div>
         <div class="dialog-actions">
           <button type="button" class="btn-primary" id="btn-mission-explore" autofocus>Continue Exploring</button>
-          <button type="button" class="btn-secondary" id="btn-mission-open-map">Open Regional Map</button>
+          <button type="button" class="btn-secondary" id="btn-mission-open-journal">View Adventure Journal</button>
+          <button type="button" class="btn-secondary" id="btn-mission-open-map">View Regional Map</button>
         </div>
       </dialog>
 
@@ -764,6 +889,8 @@ export class GameUI {
     `;
 
     this.loadingScreen = this.q("#lumora-loading");
+    this.loadingSubtitleEl = this.q("#lumora-loading-sub");
+    this.progressTrackEl = this.q("#lumora-progress-track");
     this.progressFill = this.q("#lumora-progress-fill");
     this.loadingStatus = this.q("#lumora-loading-status");
     this.retryLoadBtn = this.q<HTMLButtonElement>("#btn-retry-load");
@@ -782,6 +909,9 @@ export class GameUI {
     this.objectiveEyebrow = this.q("#lumora-objective-eyebrow");
     this.objectiveTitleEl = this.q("#lumora-objective-title");
     this.objectiveDetailEl = this.q("#lumora-objective-detail");
+    this.objectiveProgressEl = this.q("#lumora-objective-progress");
+    this.worldMarkers = new WorldMarkerSystem(this.container);
+    this.hintHudBtn = this.q<HTMLButtonElement>("#btn-hint");
     this.tutorialCard = this.q("#lumora-tutorial-card");
     this.tutorialTitleEl = this.q("#lumora-tutorial-title");
     this.tutorialBodyEl = this.q("#lumora-tutorial-body");
@@ -796,12 +926,23 @@ export class GameUI {
     this.orientationPill = this.q("#lumora-orientation-pill");
     this.toastEl = this.q("#lumora-toast");
     this.interactPromptEl = this.q("#lumora-interact-prompt");
+    this.interactKeyEl = this.q("#lumora-interact-key");
+    this.interactLabelEl = this.q("#lumora-interact-label");
     this.desktopHintBar = this.q("#lumora-desktop-hint");
 
     this.touchControls = this.q("#lumora-touch-controls");
     this.joystickZone = this.q("#lumora-joystick");
     this.joystickKnob = this.q("#lumora-joystick-knob");
     this.touchInteractBtn = this.q<HTMLButtonElement>("#touch-interact");
+    this.touchDiveBtn = this.q<HTMLButtonElement>("#touch-dive");
+    this.touchAscendBtn = this.q<HTMLButtonElement>("#touch-ascend");
+
+    this.breathHudEl = this.q("#lumora-breath-hud");
+    this.breathLabelEl = this.q("#lumora-breath-label");
+    this.breathTimerEl = this.q("#lumora-breath-timer");
+    this.breathFillEl = this.q("#lumora-breath-fill");
+    this.breathSurfaceHintEl = this.q("#lumora-breath-hint");
+    this.respawnFadeVeil = this.q("#lumora-respawn-veil");
 
     this.dialogueBar = this.q("#lumora-dialogue-bar");
     this.dialoguePortrait = this.q("#lumora-dialogue-portrait");
@@ -820,6 +961,11 @@ export class GameUI {
     this.mapDialog = this.q<HTMLDialogElement>("#lumora-map-dialog");
     this.mapCanvas = this.q<HTMLCanvasElement>("#lumora-map-canvas");
     this.mapSelectedNote = this.q("#lumora-map-note");
+    this.mapNextBannerEl = this.q("#lumora-map-next-banner");
+    this.mapQuickTasksEl = this.q("#lumora-map-quick-tasks");
+    this.mapTasksTabBtn = this.q<HTMLButtonElement>("#tab-map-tasks");
+    this.mapClearPinBtn = this.q<HTMLButtonElement>("#btn-map-clear-pin");
+    this.tasksListEl = this.q("#lumora-tasks-list");
     this.journalListEl = this.q("#lumora-journal-list");
 
     this.pauseDialog = this.q<HTMLDialogElement>("#lumora-pause-dialog");
@@ -872,6 +1018,8 @@ export class GameUI {
     this.reducedMotionCheck = this.q<HTMLInputElement>("#opt-reduced-motion");
     this.companionHintsCheck = this.q<HTMLInputElement>("#opt-companion-hints");
     this.hintSizeSelect = this.q<HTMLSelectElement>("#opt-hint-size");
+    this.hintAssistSelect = this.q<HTMLSelectElement>("#opt-hint-assist");
+    this.breathAccessSelect = this.q<HTMLSelectElement>("#opt-breath-access");
   }
 
   private q<T extends HTMLElement = HTMLElement>(selector: string): T {
@@ -1001,14 +1149,44 @@ export class GameUI {
       this.callbacks.onCloseLanternInspect();
     });
 
-    // Part 06 Interactive Regional Map & Journal Dialog
+    // Interactive World Map, Tasks & Journal Dialog (M Key)
     this.container.querySelectorAll<HTMLButtonElement>("[data-map-tab]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const tab = btn.dataset.mapTab as "map" | "journal" | undefined;
+        const tab = btn.dataset.mapTab as "map" | "tasks" | "journal" | undefined;
         if (!tab) return;
         this.callbacks.onPlayClickSound();
         this.switchMapTab(tab);
       });
+    });
+    this.mapQuickTasksEl.addEventListener("click", (e) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest("[data-open-tasks-tab]")) {
+        this.callbacks.onPlayClickSound();
+        this.switchMapTab("tasks");
+      }
+    });
+    this.mapCanvas.addEventListener(
+      "wheel",
+      (e) => {
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? 0.22 : -0.22;
+        this.mapZoom = Math.max(1.0, Math.min(2.2, this.mapZoom + delta));
+        if (this.mapZoom <= 1.01) {
+          this.mapPanX = 0;
+          this.mapPanY = 0;
+        }
+        this.renderMapCanvas();
+      },
+      { passive: false },
+    );
+    this.mapClearPinBtn.addEventListener("click", () => {
+      this.callbacks.onPlayClickSound();
+      if (!this.mapSnapshot) return;
+      this.mapSnapshot.customMarker = this.callbacks.onSetCustomMapMarker(null);
+      this.syncMapPinButton();
+      this.mapSelectedNote.textContent =
+        "Map pin cleared. Click anywhere on the map to place a new directional marker.";
+      this.renderMapCanvas();
     });
     this.q("#btn-map-zoom-in").addEventListener("click", () => {
       this.mapZoom = Math.min(2.2, this.mapZoom + 0.35);
@@ -1039,13 +1217,15 @@ export class GameUI {
       this.callbacks.onCloseMapJournal();
     });
 
-    // Map canvas pan & landmark click inspection
+    // Map canvas pan & click-to-place custom directional marker
     this.mapCanvas.addEventListener("pointerdown", (e) => {
       this.mapDragging = true;
+      this.mapDragMoved = false;
+      this.mapDownX = e.clientX;
+      this.mapDownY = e.clientY;
       this.mapLastDragX = e.clientX;
       this.mapLastDragY = e.clientY;
       this.mapCanvas.setPointerCapture(e.pointerId);
-      this.pickMapLandmarkAt(e.clientX, e.clientY);
     });
     this.mapCanvas.addEventListener("pointermove", (e) => {
       if (!this.mapDragging) return;
@@ -1053,24 +1233,37 @@ export class GameUI {
       const dy = e.clientY - this.mapLastDragY;
       this.mapLastDragX = e.clientX;
       this.mapLastDragY = e.clientY;
-      if (this.mapZoom > 1.01) {
+      if (Math.hypot(e.clientX - this.mapDownX, e.clientY - this.mapDownY) >= 6) {
+        this.mapDragMoved = true;
+      }
+      if (this.mapZoom > 1.01 && this.mapDragMoved) {
         const limit = 160 * (this.mapZoom - 1);
         this.mapPanX = Math.max(-limit, Math.min(limit, this.mapPanX + dx));
         this.mapPanY = Math.max(-limit, Math.min(limit, this.mapPanY + dy));
         this.renderMapCanvas();
       }
     });
-    const endMapDrag = () => {
+    this.mapCanvas.addEventListener("pointerup", (e) => {
+      const wasClick = this.mapDragging && !this.mapDragMoved;
       this.mapDragging = false;
-    };
-    this.mapCanvas.addEventListener("pointerup", endMapDrag);
-    this.mapCanvas.addEventListener("pointercancel", endMapDrag);
+      if (wasClick) {
+        this.handleMapCanvasClick(e.clientX, e.clientY);
+      }
+    });
+    this.mapCanvas.addEventListener("pointercancel", () => {
+      this.mapDragging = false;
+    });
 
     // Mission 01 Complete dialog
     this.q("#btn-mission-explore").addEventListener("click", () => {
       this.callbacks.onPlayClickSound();
       if (this.missionCompleteDialog.open) this.missionCompleteDialog.close("explore");
       this.callbacks.onContinueExploringMissionComplete();
+    });
+    this.q("#btn-mission-open-journal").addEventListener("click", () => {
+      this.callbacks.onPlayClickSound();
+      if (this.missionCompleteDialog.open) this.missionCompleteDialog.close("journal");
+      this.callbacks.onOpenMapJournal("journal");
     });
     this.q("#btn-mission-open-map").addEventListener("click", () => {
       this.callbacks.onPlayClickSound();
@@ -1235,6 +1428,23 @@ export class GameUI {
     this.hintSizeSelect.addEventListener("change", () => {
       this.callbacks.onUpdateSettings({
         hintTextSize: this.hintSizeSelect.value as HintTextSize,
+      });
+    });
+
+    this.hintHudBtn.addEventListener("click", () => {
+      this.callbacks.onPlayClickSound();
+      this.callbacks.onRequestHint();
+    });
+
+    this.hintAssistSelect.addEventListener("change", () => {
+      this.callbacks.onUpdateSettings({
+        hintAssistance: this.hintAssistSelect.value as HintAssistanceMode,
+      });
+    });
+
+    this.breathAccessSelect.addEventListener("change", () => {
+      this.callbacks.onUpdateSettings({
+        breathAccessibility: this.breathAccessSelect.value as BreathAccessibilityMode,
       });
     });
 
@@ -1412,18 +1622,38 @@ export class GameUI {
   setMapUnlocked(unlocked: boolean): void {
     this.mapUnlocked = unlocked && this.worldMode === "willowbrook";
     this.mapHudBtn.classList.toggle("is-hidden", !this.mapUnlocked);
+    if (this.currentSettings) {
+      this.refreshControlHints(this.currentSettings.keyBindings);
+    }
   }
 
   openMapJournal(
     snapshot: MapRenderSnapshot,
+    taskBoard: MissionTaskBoard,
     entries: JournalEntry[],
-    initialTab: "map" | "journal" = "map",
+    initialTab: "map" | "tasks" | "journal" = "map",
   ): void {
     this.mapSnapshot = snapshot;
     this.mapZoom = 1.0;
     this.mapPanX = 0;
     this.mapPanY = 0;
+
+    this.renderMapNextBanner(taskBoard);
+    this.renderMapQuickTasks(taskBoard);
+    this.renderTasksBoard(taskBoard);
     this.renderJournalEntries(entries);
+
+    const remainingTotal = taskBoard.missionComplete ? 0 : 1 + taskBoard.remainingTasks.length;
+    this.mapTasksTabBtn.textContent =
+      remainingTotal > 0 ? `Tasks (${remainingTotal} left)` : "Tasks ✓";
+
+    this.mapSelectedNote.textContent = snapshot.customMarker
+      ? `Active Map Pin: ${snapshot.customMarker.label} — close the map and follow the purple directional marker & sky beam!`
+      : taskBoard.missionComplete
+        ? "All Mission 01 tasks complete! Click anywhere on the map to place a waypoint pin & follow its direction."
+        : `Next Up (${taskBoard.nextTask.area}): ${taskBoard.nextTask.title} — click anywhere on the map to pin a direction.`;
+
+    this.syncMapPinButton();
     this.switchMapTab(initialTab);
 
     if (!this.mapDialog.open) {
@@ -1433,15 +1663,228 @@ export class GameUI {
     this.renderMapCanvas();
   }
 
-  private switchMapTab(tab: "map" | "journal"): void {
+  private switchMapTab(tab: "map" | "tasks" | "journal"): void {
     this.container.querySelectorAll<HTMLButtonElement>("[data-map-tab]").forEach((b) => {
       const active = b.dataset.mapTab === tab;
       b.classList.toggle("is-active", active);
       b.setAttribute("aria-selected", String(active));
     });
     this.q("#map-panel-map").classList.toggle("is-hidden", tab !== "map");
+    this.q("#map-panel-tasks").classList.toggle("is-hidden", tab !== "tasks");
     this.q("#map-panel-journal").classList.toggle("is-hidden", tab !== "journal");
     if (tab === "map") this.renderMapCanvas();
+  }
+
+  private renderMapNextBanner(board: MissionTaskBoard): void {
+    const eyebrow = board.missionComplete
+      ? "MISSION 01 · COMPLETE"
+      : `NEXT UP · PART 0${board.activePart}`;
+    const progressPill = `${board.completedCount} / ${board.totalCount} Tasks Done`;
+    const nextProgress = board.nextTask.progressText
+      ? `<span class="map-next-progress">${board.nextTask.progressText}</span>`
+      : "";
+    this.mapNextBannerEl.innerHTML = `
+      <div class="map-next-top">
+        <span class="map-next-eyebrow">${eyebrow}</span>
+        <div class="map-next-pills">
+          <span class="map-area-pill">Area: ${board.activeAreaLabel}</span>
+          <span class="map-count-pill">${progressPill}</span>
+        </div>
+      </div>
+      <div class="map-next-title-row">
+        <strong>${board.nextTask.title}</strong>
+        ${nextProgress}
+      </div>
+      <p class="map-next-detail">${board.nextTask.detail}</p>
+    `;
+  }
+
+  private renderMapQuickTasks(board: MissionTaskBoard): void {
+    if (board.missionComplete) {
+      const optRemaining = board.optionalDiscoveries.filter((o) => !o.done);
+      this.mapQuickTasksEl.innerHTML = `
+        <div class="map-quick-head">
+          <span>All Main Mission 01 Tasks Complete ✓</span>
+          <button type="button" class="map-quick-link" data-open-tasks-tab="true">View Full Checklist →</button>
+        </div>
+        ${
+          optRemaining.length > 0
+            ? `<div class="map-quick-list">${optRemaining
+                .map(
+                  (o) =>
+                    `<div class="map-quick-row"><span class="task-dot is-optional">○</span><span class="map-quick-text">${o.label}</span><span class="map-quick-area">${o.area}</span></div>`,
+                )
+                .join("")}</div>`
+            : `<p class="map-quick-done-note">Every landmark and optional discovery in Willowbrook has been visited!</p>`
+        }
+      `;
+      return;
+    }
+
+    const rowsHtml: string[] = [];
+    if (board.nextTask.subtasks && board.nextTask.subtasks.length > 0) {
+      for (const st of board.nextTask.subtasks) {
+        rowsHtml.push(`
+          <div class="map-quick-row ${st.done ? "is-done" : "is-active"}">
+            <span class="task-dot ${st.done ? "is-done" : "is-active"}">${st.done ? "✓" : "▶"}</span>
+            <span class="map-quick-text">${st.label}</span>
+            <span class="map-quick-area">${st.done ? "Done" : "Remaining"}</span>
+          </div>
+        `);
+      }
+    } else {
+      rowsHtml.push(`
+        <div class="map-quick-row is-active">
+          <span class="task-dot is-active">▶</span>
+          <span class="map-quick-text">${board.nextTask.title}</span>
+          <span class="map-quick-area">${board.nextTask.area}</span>
+        </div>
+      `);
+      for (const upcoming of board.remainingTasks.slice(0, 2)) {
+        rowsHtml.push(`
+          <div class="map-quick-row">
+            <span class="task-dot">○</span>
+            <span class="map-quick-text">${upcoming.title}</span>
+            <span class="map-quick-area">${upcoming.area}</span>
+          </div>
+        `);
+      }
+    }
+
+    const moreCount = board.remainingTasks.length;
+    this.mapQuickTasksEl.innerHTML = `
+      <div class="map-quick-head">
+        <span>Remaining Tasks Preview (${1 + moreCount} left)</span>
+        <button type="button" class="map-quick-link" data-open-tasks-tab="true">All Tasks →</button>
+      </div>
+      <div class="map-quick-list">${rowsHtml.join("")}</div>
+    `;
+  }
+
+  private renderTasksBoard(board: MissionTaskBoard): void {
+    const pct = board.totalCount > 0 ? Math.round((board.completedCount / board.totalCount) * 100) : 100;
+
+    const subtasksHtml =
+      board.nextTask.subtasks && board.nextTask.subtasks.length > 0
+        ? `<div class="task-sublist">
+            ${board.nextTask.subtasks
+              .map(
+                (st) => `
+              <div class="task-subitem ${st.done ? "is-done" : ""}">
+                <span class="task-sub-icon">${st.done ? "✓" : "○"}</span>
+                <div class="task-sub-copy">
+                  <div class="task-sub-label">${st.label}</div>
+                  ${st.detail ? `<div class="task-sub-detail">${st.detail}</div>` : ""}
+                </div>
+              </div>
+            `,
+              )
+              .join("")}
+          </div>`
+        : "";
+
+    const remainingHtml =
+      board.remainingTasks.length > 0
+        ? `
+        <section class="tasks-section">
+          <h3 class="tasks-section-title">Remaining Tasks (${board.remainingTasks.length})</h3>
+          <div class="tasks-stack">
+            ${board.remainingTasks
+              .map(
+                (t) => `
+              <div class="task-card is-remaining">
+                <span class="task-status-icon">○</span>
+                <div class="task-card-body">
+                  <div class="task-card-top">
+                    <span class="task-card-title">${t.title}</span>
+                    <span class="task-area-tag">${t.area}</span>
+                  </div>
+                  <p class="task-card-detail">${t.detail}</p>
+                </div>
+              </div>
+            `,
+              )
+              .join("")}
+          </div>
+        </section>`
+        : "";
+
+    const completedHtml =
+      board.completedTasks.length > 0
+        ? `
+        <section class="tasks-section">
+          <h3 class="tasks-section-title">Completed (${board.completedTasks.length})</h3>
+          <div class="tasks-stack">
+            ${board.completedTasks
+              .map(
+                (t) => `
+              <div class="task-card is-done">
+                <span class="task-status-icon is-done">✓</span>
+                <div class="task-card-body">
+                  <div class="task-card-top">
+                    <span class="task-card-title">${t.title}</span>
+                    <span class="task-area-tag">${t.area}</span>
+                  </div>
+                </div>
+              </div>
+            `,
+              )
+              .join("")}
+          </div>
+        </section>`
+        : "";
+
+    const optionalHtml = `
+      <section class="tasks-section">
+        <h3 class="tasks-section-title">Optional Discoveries</h3>
+        <div class="optional-grid">
+          ${board.optionalDiscoveries
+            .map(
+              (o) => `
+            <div class="optional-card ${o.done ? "is-done" : ""}">
+              <span class="task-status-icon ${o.done ? "is-done" : ""}">${o.done ? "✓" : "◇"}</span>
+              <div>
+                <div class="optional-label">${o.label}</div>
+                <div class="optional-area">${o.area}</div>
+              </div>
+            </div>
+          `,
+            )
+            .join("")}
+        </div>
+      </section>
+    `;
+
+    this.tasksListEl.innerHTML = `
+      <div class="tasks-progress-card">
+        <div class="tasks-progress-head">
+          <span>${board.chapterLabel}</span>
+          <strong>${board.completedCount} / ${board.totalCount} Done (${pct}%)</strong>
+        </div>
+        <div class="tasks-progress-track">
+          <div class="tasks-progress-fill" style="width:${pct}%"></div>
+        </div>
+      </div>
+
+      <section class="tasks-section">
+        <h3 class="tasks-section-title">${board.missionComplete ? "Mission Complete" : "What To Do Next"}</h3>
+        <div class="task-card is-active">
+          <span class="task-status-icon is-active">${board.missionComplete ? "✓" : "▶"}</span>
+          <div class="task-card-body">
+            <div class="task-card-top">
+              <span class="task-card-title">${board.nextTask.title}</span>
+              <span class="task-area-tag is-active">${board.nextTask.area}</span>
+            </div>
+            <p class="task-card-detail">${board.nextTask.detail}</p>
+            ${subtasksHtml}
+          </div>
+        </div>
+      </section>
+
+      ${remainingHtml}
+      ${completedHtml}
+      ${optionalHtml}
+    `;
   }
 
   private renderJournalEntries(entries: JournalEntry[]): void {
@@ -1458,6 +1901,45 @@ export class GameUI {
       .join("");
   }
 
+  /** Projects underground tunnel & Hidden Sanctuary positions onto the Pond→Sanctuary map span cleanly. */
+  private mapWorldCoordForDisplay(
+    wx: number,
+    wz: number,
+    region: "exterior" | "tunnel" | "sanctuary",
+  ): [number, number] {
+    if (region === "exterior" && wx >= -52 && wz >= -130) {
+      return [wx, wz];
+    }
+    // Underground tunnel spans x ≈ -36..-90, sanctuary spans x ≈ -90..-128; map smoothly to Pond (-35,-91) -> Sanctuary (-46,-102)
+    const t = Math.max(0, Math.min(1, (-36 - wx) / (122 - 36)));
+    return [-35 - t * 11.5, -91 - t * 11.2];
+  }
+
+  private syncMapPinButton(): void {
+    this.mapClearPinBtn.classList.toggle("is-hidden", !this.mapSnapshot?.customMarker);
+  }
+
+  private mapCanvasToWorld(px: number, py: number): [number, number] {
+    const snap = this.mapSnapshot!;
+    const w = this.mapCanvas.width;
+    const h = this.mapCanvas.height;
+    const padY = 24;
+    const spanX = snap.bounds.maxX - snap.bounds.minX;
+    const spanZ = snap.bounds.maxZ - snap.bounds.minZ;
+    const baseScaleY = (h - padY * 2) / spanZ;
+    const baseScaleX = Math.min((w - 190) / spanX, baseScaleY * 1.48);
+    const scaleX = baseScaleX * this.mapZoom;
+    const scaleY = baseScaleY * this.mapZoom;
+    const cx = (snap.bounds.minX + snap.bounds.maxX) * 0.5;
+    const cz = (snap.bounds.minZ + snap.bounds.maxZ) * 0.5;
+    const wx = cx + (px - w * 0.5 - this.mapPanX) / scaleX;
+    const wz = cz + (py - h * 0.5 - this.mapPanY) / scaleY;
+    return [
+      Math.max(snap.bounds.minX + 2, Math.min(snap.bounds.maxX - 2, wx)),
+      Math.max(snap.bounds.minZ + 2, Math.min(snap.bounds.maxZ - 2, wz)),
+    ];
+  }
+
   private worldToMapCanvas(wx: number, wz: number): [number, number] {
     const snap = this.mapSnapshot!;
     const w = this.mapCanvas.width;
@@ -1465,7 +1947,7 @@ export class GameUI {
     const padY = 24;
     const spanX = snap.bounds.maxX - snap.bounds.minX;
     const spanZ = snap.bounds.maxZ - snap.bounds.minZ;
-    // Slight horizontal breathing room (1.35x X spread) keeps village landmarks crisp & non-overlapping!
+    // Slight horizontal breathing room keeps village landmarks crisp & non-overlapping!
     const baseScaleY = (h - padY * 2) / spanZ;
     const baseScaleX = Math.min((w - 190) / spanX, baseScaleY * 1.48);
     const scaleX = baseScaleX * this.mapZoom;
@@ -1485,6 +1967,7 @@ export class GameUI {
     const w = this.mapCanvas.width;
     const h = this.mapCanvas.height;
     const snap = this.mapSnapshot;
+    const f = snap.flags;
 
     // 1. Hand-tinted parchment valley background
     const bg = ctx.createRadialGradient(w * 0.5, h * 0.5, 20, w * 0.5, h * 0.5, w * 0.65);
@@ -1493,7 +1976,7 @@ export class GameUI {
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle compass rose & subtle north label
+    // Subtle compass rose & north label
     ctx.save();
     ctx.strokeStyle = "rgba(233, 196, 120, 0.28)";
     ctx.fillStyle = "rgba(233, 196, 120, 0.72)";
@@ -1520,6 +2003,32 @@ export class GameUI {
     ctx.beginPath();
     ctx.arc(sqx, sqy, 17 * this.mapZoom, 0, Math.PI * 2);
     ctx.fill();
+
+    // 2b. The Silent Pond water silhouette on Regional Map
+    const [ppx, ppy] = this.worldToMapCanvas(SILENT_POND_CENTER[0], SILENT_POND_CENTER[1]);
+    ctx.fillStyle = "rgba(32, 114, 140, 0.56)";
+    ctx.strokeStyle = "rgba(116, 224, 240, 0.42)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(ppx, ppy, 28 * this.mapZoom, 21 * this.mapZoom, 0.15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // 2c. Dashed submerged cave route from Silent Pond -> Hidden Sanctuary once discovered or during rescue
+    if (f.lumiRescueRequested || f.sanctuaryPassageDiscovered || f.sanctuaryDiscovered) {
+      const [cStartX, cStartY] = this.worldToMapCanvas(-35.0, -91.0);
+      const [cMidX, cMidY] = this.worldToMapCanvas(-41.5, -95.0);
+      const [cEndX, cEndY] = this.worldToMapCanvas(-46.0, -102.0);
+      ctx.save();
+      ctx.strokeStyle = "rgba(108, 240, 255, 0.62)";
+      ctx.lineWidth = Math.max(2, 2.4 * this.mapZoom);
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(cStartX, cStartY);
+      ctx.quadraticCurveTo(cMidX, cMidY, cEndX, cEndY);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // 3. Willowbrook Creek & River ribbon
     ctx.save();
@@ -1553,7 +2062,7 @@ export class GameUI {
     }
     ctx.restore();
 
-    // 5. Landmarks
+    // 5. Landmarks (with completion checkmarks & spoiler-safe Hidden Sanctuary label)
     const kindColors: Record<MapLandmarkSpec["kind"], string> = {
       village: "#d7c99f",
       lightstone: "#56d89e",
@@ -1562,13 +2071,32 @@ export class GameUI {
       lantern: "#74f0ff",
       bridge: "#f08866",
       overlook: "#98d98e",
+      pond: "#48d0e8",
+      grove: "#6ce69c",
+      shrine: "#ffd97d",
+    };
+
+    const isLandmarkDone = (id: string): boolean => {
+      if (id === "lm_whispering_grove") return f.fragmentGroveFound;
+      if (id === "lm_forgotten_shrine") return f.fragmentShrineFound;
+      if (id === "lm_hidden_sanctuary") return f.fragmentSanctuaryFound;
+      if (id === "lm_pond_lightstone") return f.pondLightstoneActivated;
+      if (id === "lm_square") return f.officialCheckpointActivated;
+      return false;
     };
 
     ctx.font = "600 11px sans-serif";
     ctx.textBaseline = "middle";
     for (const lm of snap.landmarks) {
       const [lx, ly] = this.worldToMapCanvas(lm.x, lm.z);
-      const col = kindColors[lm.kind];
+      const done = isLandmarkDone(lm.id);
+      const displayLabel =
+        lm.id === "lm_hidden_sanctuary" && !f.sanctuaryDiscovered && !f.sanctuaryPassageDiscovered
+          ? "??? Deep Pond"
+          : done
+            ? `${lm.label} ✓`
+            : lm.label;
+      const col = done ? "#56d89e" : kindColors[lm.kind];
       ctx.fillStyle = col;
       ctx.beginPath();
       ctx.arc(lx, ly, lm.kind === "bridge" || lm.kind === "lantern" ? 5.8 : 4.6, 0, Math.PI * 2);
@@ -1580,7 +2108,7 @@ export class GameUI {
       // Clean non-overlapping dark pill label placed on explicit left/right side
       const dy = lm.labelDy ?? 0;
       const isLeft = lm.labelSide === "left";
-      const tw = ctx.measureText(lm.label).width;
+      const tw = ctx.measureText(displayLabel).width;
       const pillPadX = 6;
       const pillH = 16;
       const pillW = tw + pillPadX * 2;
@@ -1591,18 +2119,142 @@ export class GameUI {
       ctx.beginPath();
       ctx.roundRect(pillX, pillY, pillW, pillH, 5);
       ctx.fill();
-      ctx.strokeStyle = "rgba(233, 196, 120, 0.25)";
+      ctx.strokeStyle = done ? "rgba(86, 216, 158, 0.55)" : "rgba(233, 196, 120, 0.25)";
       ctx.lineWidth = 1;
       ctx.stroke();
 
-      ctx.fillStyle = lm.kind === "bridge" ? "#ffbe9e" : "#eef6fa";
+      ctx.fillStyle = done ? "#9ef5cc" : lm.kind === "bridge" ? "#ffbe9e" : "#eef6fa";
       ctx.textAlign = "left";
-      ctx.fillText(lm.label, pillX + pillPadX, ly + dy + 0.5);
+      ctx.fillText(displayLabel, pillX + pillPadX, ly + dy + 0.5);
+    }
+
+    // 5b. Highlight Active Next Objective Target(s) directly on the map!
+    const [kMapX, kMapZ] = this.mapWorldCoordForDisplay(
+      snap.playerPos[0],
+      snap.playerPos[2],
+      snap.activeRegion,
+    );
+    const [kx, ky] = this.worldToMapCanvas(kMapX, kMapZ);
+
+    if (snap.activeObjectives.length > 0 && !f.mission01Complete) {
+      const sortedTargets = [...snap.activeObjectives].sort((a, b) => b.priority - a.priority);
+      sortedTargets.slice(0, 3).forEach((obj, idx) => {
+        const [ox, oz] = this.mapWorldCoordForDisplay(
+          obj.position[0],
+          obj.position[2],
+          snap.activeRegion,
+        );
+        const [tx, ty] = this.worldToMapCanvas(ox, oz);
+
+        // Subtle dashed guidance path from Kiro to primary next objective
+        if (idx === 0) {
+          ctx.save();
+          ctx.strokeStyle = "rgba(255, 214, 96, 0.58)";
+          ctx.lineWidth = 1.8;
+          ctx.setLineDash([5, 5]);
+          ctx.beginPath();
+          ctx.moveTo(kx, ky);
+          ctx.lineTo(tx, ty);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Glowing golden-amber beacon ring + diamond core
+        ctx.save();
+        ctx.strokeStyle = idx === 0 ? "rgba(255, 214, 96, 0.92)" : "rgba(116, 240, 255, 0.85)";
+        ctx.fillStyle = idx === 0 ? "rgba(255, 214, 96, 0.2)" : "rgba(116, 240, 255, 0.16)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(tx, ty, idx === 0 ? 12 : 9.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.translate(tx, ty);
+        ctx.rotate(Math.PI / 4);
+        ctx.fillStyle = idx === 0 ? "#ffd966" : "#74f0ff";
+        ctx.strokeStyle = "#102029";
+        ctx.lineWidth = 1.4;
+        const r = idx === 0 ? 4.8 : 3.8;
+        ctx.fillRect(-r, -r, r * 2, r * 2);
+        ctx.strokeRect(-r, -r, r * 2, r * 2);
+        ctx.restore();
+      });
+    }
+
+    // 5c. Player-placed Custom Waypoint Pin (vibrant violet-magenta beacon + dashed route + live distance!)
+    if (snap.customMarker) {
+      const cm = snap.customMarker;
+      const [px, py] = this.worldToMapCanvas(cm.mapX, cm.mapZ);
+      const distM = Math.round(
+        Math.hypot(cm.worldPos[0] - snap.playerPos[0], cm.worldPos[2] - snap.playerPos[2]),
+      );
+
+      // Dashed violet direction guide line from Kiro straight to your custom pin
+      ctx.save();
+      ctx.strokeStyle = "rgba(240, 128, 255, 0.85)";
+      ctx.lineWidth = 2.2;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      ctx.moveTo(kx, ky);
+      ctx.lineTo(px, py);
+      ctx.stroke();
+      ctx.restore();
+
+      // Glowing outer halo + teardrop pin icon
+      ctx.save();
+      ctx.fillStyle = "rgba(236, 112, 255, 0.24)";
+      ctx.strokeStyle = "rgba(244, 158, 255, 0.96)";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(px, py, 12.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#f075ff";
+      ctx.strokeStyle = "#160a24";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(px, py - 5, 5.2, Math.PI * 0.85, Math.PI * 0.15, false);
+      ctx.lineTo(px, py + 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(px, py - 5, 2.0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Crisp pin pill showing name & distance
+      const tagText = `${cm.label} · ${distM}m`;
+      ctx.font = "700 11px sans-serif";
+      const tw = ctx.measureText(tagText).width;
+      const pillW = tw + 12;
+      const pillH = 18;
+      const pillX = Math.max(8, Math.min(w - pillW - 8, px - pillW * 0.5));
+      const pillY = py < 36 ? py + 15 : py - 31;
+      ctx.fillStyle = "rgba(38, 12, 56, 0.92)";
+      ctx.beginPath();
+      ctx.roundRect(pillX, pillY, pillW, pillH, 6);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(244, 152, 255, 0.85)";
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.fillStyle = "#fce4ff";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(tagText, pillX + 6, pillY + pillH * 0.5 + 0.5);
+      ctx.restore();
     }
 
     // 6. Companion Lumi live marker (if active)
     if (snap.lumiPos) {
-      const [lx, ly] = this.worldToMapCanvas(snap.lumiPos[0], snap.lumiPos[2]);
+      const [lmX, lmZ] = this.mapWorldCoordForDisplay(
+        snap.lumiPos[0],
+        snap.lumiPos[2],
+        snap.activeRegion,
+      );
+      const [lx, ly] = this.worldToMapCanvas(lmX, lmZ);
       ctx.fillStyle = "#88f7ff";
       ctx.beginPath();
       ctx.arc(lx, ly, 4.2, 0, Math.PI * 2);
@@ -1610,7 +2262,6 @@ export class GameUI {
     }
 
     // 7. Live Kiro directional arrow
-    const [kx, ky] = this.worldToMapCanvas(snap.playerPos[0], snap.playerPos[2]);
     ctx.save();
     ctx.translate(kx, ky);
     // In top-down map: +X is right, +Z is down; facingYaw=0 faces +Z (down), PI faces -Z (up)
@@ -1620,24 +2271,42 @@ export class GameUI {
     ctx.strokeStyle = "#142029";
     ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.moveTo(8, 0);
-    ctx.lineTo(-6, -5.5);
+    ctx.moveTo(8.5, 0);
+    ctx.lineTo(-6, -5.8);
     ctx.lineTo(-3.5, 0);
-    ctx.lineTo(-6, 5.5);
+    ctx.lineTo(-6, 5.8);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
     ctx.restore();
   }
 
-  private pickMapLandmarkAt(clientX: number, clientY: number): void {
+  private handleMapCanvasClick(clientX: number, clientY: number): void {
     if (!this.mapSnapshot) return;
     const rect = this.mapCanvas.getBoundingClientRect();
     const mx = ((clientX - rect.left) / rect.width) * this.mapCanvas.width;
     const my = ((clientY - rect.top) / rect.height) * this.mapCanvas.height;
 
+    // 1. Clicking directly on the existing custom marker removes it cleanly
+    if (this.mapSnapshot.customMarker) {
+      const [cx, cy] = this.worldToMapCanvas(
+        this.mapSnapshot.customMarker.mapX,
+        this.mapSnapshot.customMarker.mapZ,
+      );
+      if (Math.hypot(mx - cx, my - cy) < 16) {
+        this.callbacks.onPlayClickSound();
+        this.mapSnapshot.customMarker = this.callbacks.onSetCustomMapMarker(null);
+        this.syncMapPinButton();
+        this.mapSelectedNote.textContent =
+          "Map marker removed. Click anywhere on the map to set a new direction.";
+        this.renderMapCanvas();
+        return;
+      }
+    }
+
+    // 2. Snap to a nearby landmark if clicked near one
     let best: MapLandmarkSpec | null = null;
-    let bestD = 26;
+    let bestD = 24;
     for (const lm of this.mapSnapshot.landmarks) {
       const [lx, ly] = this.worldToMapCanvas(lm.x, lm.z);
       const d = Math.hypot(mx - lx, my - ly);
@@ -1646,9 +2315,48 @@ export class GameUI {
         best = lm;
       }
     }
+
+    this.callbacks.onPlayClickSound();
     if (best) {
-      this.mapSelectedNote.textContent = `${best.label} — ${best.note}`;
+      const f = this.mapSnapshot.flags;
+      const hiddenSanc =
+        best.id === "lm_hidden_sanctuary" && !f.sanctuaryDiscovered && !f.sanctuaryPassageDiscovered;
+      const label = hiddenSanc ? "Pin: Deep Pond" : `Pin: ${best.label}`;
+      const placed = this.callbacks.onSetCustomMapMarker({
+        mapX: best.x,
+        mapZ: best.z,
+        label,
+        landmarkId: best.id,
+      });
+      this.mapSnapshot.customMarker = placed;
+      this.syncMapPinButton();
+      const note = hiddenSanc
+        ? "Deep Pond Mystery — Dive beneath the Silent Pond with Moonbreath protection."
+        : best.note;
+      this.mapSelectedNote.textContent = `Pinned ${best.label} — ${note} Close the map & follow the purple directional marker!`;
+      this.renderMapCanvas();
+      return;
     }
+
+    // 3. Drop a free custom directional pin anywhere on the map terrain!
+    const [wx, wz] = this.mapCanvasToWorld(mx, my);
+    const placed = this.callbacks.onSetCustomMapMarker({
+      mapX: wx,
+      mapZ: wz,
+      label: "Map Pin",
+    });
+    this.mapSnapshot.customMarker = placed;
+    this.syncMapPinButton();
+    const dist = placed
+      ? Math.round(
+          Math.hypot(
+            placed.worldPos[0] - this.mapSnapshot.playerPos[0],
+            placed.worldPos[2] - this.mapSnapshot.playerPos[2],
+          ),
+        )
+      : 0;
+    this.mapSelectedNote.textContent = `Custom marker placed (${dist}m away) — close the map and follow the purple directional pin & glowing sky beam!`;
+    this.renderMapCanvas();
   }
 
   showMission01Complete(): void {
@@ -1720,13 +2428,21 @@ export class GameUI {
       return;
     }
 
-    // Story dialogue quick keyboard advance (Space / Enter / E)
+    // Story dialogue quick keyboard advance (Space / Enter / current Interact key)
     if (this.lastMode === "dialogue" && !this.dialogueBar.classList.contains("is-hidden")) {
-      if (e.code === "Space" || e.code === "Enter" || e.code === "KeyE") {
+      const interactPrimary = this.currentSettings?.keyBindings.interact.primary ?? "KeyF";
+      if (e.code === "Space" || e.code === "Enter" || e.code === interactPrimary) {
         e.preventDefault();
         this.advanceDialogue();
         return;
       }
+    }
+
+    // H shortcut for progressive Hint & world-marker pulse during gameplay
+    if (e.code === "KeyH" && this.lastMode === "playing" && !this.capturingAction) {
+      e.preventDefault();
+      this.callbacks.onRequestHint();
+      return;
     }
 
     // M shortcut to toggle Regional Map & Journal once unlocked
@@ -1845,6 +2561,91 @@ export class GameUI {
       e.stopPropagation();
       this.input.triggerVirtualInteract();
     });
+
+    const bindHoldBtn = (btn: HTMLButtonElement, onHold: (held: boolean) => void) => {
+      btn.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        btn.classList.add("is-pressed");
+        onHold(true);
+      });
+      const release = (e: PointerEvent) => {
+        e.preventDefault();
+        btn.classList.remove("is-pressed");
+        onHold(false);
+      };
+      btn.addEventListener("pointerup", release);
+      btn.addEventListener("pointercancel", release);
+      btn.addEventListener("pointerleave", release);
+    };
+    bindHoldBtn(this.touchDiveBtn, (held) => this.input.triggerVirtualDive(held));
+    bindHoldBtn(this.touchAscendBtn, (held) => this.input.triggerVirtualAscend(held));
+  }
+
+  /** Displays calm underwater Breath & Moonbreath Protection meter (hidden when dry & full). */
+  setBreathHud(snap: BreathHudSnapshot, inGameplay: boolean): void {
+    const show = inGameplay && snap.visible;
+    const secs = snap.moonbreathActive
+      ? Math.ceil(snap.moonbreathSeconds)
+      : Math.ceil(snap.breathSeconds);
+    const sig = `${show ? 1 : 0}|${snap.moonbreathActive ? 1 : 0}|${snap.unlimitedNormalBreath ? 1 : 0}|${secs}|${snap.warningLevel}|${snap.headSubmerged ? 1 : 0}`;
+    if (sig !== this.lastBreathSig) {
+      this.lastBreathSig = sig;
+      this.breathHudEl.classList.toggle("is-hidden", !show);
+      if (show) {
+        this.breathHudEl.classList.toggle("is-moonbreath", snap.moonbreathActive);
+        this.breathHudEl.classList.toggle("is-low", snap.warningLevel === "low");
+        this.breathHudEl.classList.toggle("is-critical", snap.warningLevel === "critical");
+
+        if (snap.moonbreathActive) {
+          this.breathLabelEl.textContent = "Moonbreath Aura";
+          this.breathTimerEl.textContent = `${secs}s`;
+          const pct = Math.max(0, Math.min(100, (snap.moonbreathSeconds / snap.maxMoonbreathSeconds) * 100));
+          this.breathFillEl.style.width = `${pct.toFixed(1)}%`;
+          this.breathSurfaceHintEl.classList.add("is-hidden");
+        } else if (snap.unlimitedNormalBreath) {
+          this.breathLabelEl.textContent = "Breath (Unlimited)";
+          this.breathTimerEl.textContent = "∞";
+          this.breathFillEl.style.width = "100%";
+          this.breathSurfaceHintEl.classList.add("is-hidden");
+        } else {
+          this.breathLabelEl.textContent = snap.headSubmerged ? "Breath (Underwater)" : "Breath";
+          this.breathTimerEl.textContent = `${secs}s`;
+          this.breathFillEl.style.width = `${(snap.breathRatio * 100).toFixed(1)}%`;
+          this.breathSurfaceHintEl.classList.toggle(
+            "is-hidden",
+            snap.warningLevel === "none" || !snap.headSubmerged,
+          );
+          this.breathSurfaceHintEl.textContent =
+            snap.warningLevel === "critical"
+              ? "Low Breath · Swim Up to Surface!"
+              : "Breath running low · Surface soon";
+        }
+      }
+    }
+
+    // Show contextual mobile DIVE / ASCEND buttons ONLY when Kiro is in swimmable water!
+    const showSwimBtns = inGameplay && snap.inSwimWater;
+    if (showSwimBtns !== this.lastSwimTouchVis) {
+      this.lastSwimTouchVis = showSwimBtns;
+      this.touchDiveBtn.classList.toggle("is-hidden", !showSwimBtns);
+      this.touchAscendBtn.classList.toggle("is-hidden", !showSwimBtns);
+    }
+  }
+
+  /** Brief calm dark-teal screen fade used when breath depletes to return Kiro cleanly to checkpoint. */
+  triggerBreathFadeRespawn(onMidFade: () => void): void {
+    this.respawnFadeVeil.classList.add("is-active");
+    window.setTimeout(() => {
+      onMidFade();
+      window.setTimeout(() => {
+        this.respawnFadeVeil.classList.remove("is-active");
+      }, 280);
+    }, 340);
+  }
+
+  setLoadingContext(subtitle: string): void {
+    this.loadingSubtitleEl.textContent = subtitle;
   }
 
   setLoadingProgress(ratio: number, statusText: string): void {
@@ -1852,7 +2653,11 @@ export class GameUI {
     this.progressFill.style.width = `${pct}%`;
     this.loadingStatus.textContent = statusText;
     this.retryLoadBtn.classList.add("is-hidden");
-    this.loadingScreen.querySelector(".progress-track")?.setAttribute("aria-valuenow", String(pct));
+    this.progressTrackEl.setAttribute("aria-valuenow", String(pct));
+  }
+
+  isDebugVisible(): boolean {
+    return Boolean(this.debugOverlay && !this.debugOverlay.classList.contains("is-hidden"));
   }
 
   showLoadError(message: string): void {
@@ -1916,17 +2721,62 @@ export class GameUI {
     }
   }
 
-  setObjective(objective: MissionObjectiveState, missionComplete: boolean, activePart: number): void {
+  setObjective(
+    objective: MissionObjectiveState,
+    missionComplete: boolean,
+    activePart: number,
+    progressSummary?: string | null,
+    eyebrowOverride?: string | null,
+  ): void {
     if (this.worldMode !== "willowbrook") return;
-    this.objectiveEyebrow.textContent = missionComplete
-      ? "Mission 01 Complete"
-      : `Mission 01 · Part 0${activePart}`;
+    this.objectiveEyebrow.textContent = eyebrowOverride
+      ? eyebrowOverride
+      : missionComplete
+        ? "MAIN QUEST · COMPLETE"
+        : activePart >= 3 && activePart <= 4
+          ? "MAIN QUEST · THE LOST LIGHT"
+          : `MAIN QUEST · PART 0${activePart}`;
     this.objectiveTitleEl.textContent = objective.title;
     this.objectiveDetailEl.textContent = objective.detail;
+    if (progressSummary) {
+      this.objectiveProgressEl.textContent = progressSummary;
+      this.objectiveProgressEl.classList.remove("is-hidden");
+    } else {
+      this.objectiveProgressEl.classList.add("is-hidden");
+    }
+  }
+
+  triggerWorldMarkerPulse(seconds = 6.5): void {
+    this.worldMarkers.triggerHintPulse(seconds);
+  }
+
+  updateWorldMarkers(
+    dt: number,
+    camera: THREE.Camera,
+    playerPos: THREE.Vector3,
+    markers: readonly WorldMarkerSpec[],
+    visible: boolean,
+  ): void {
+    if (!visible || this.worldMode !== "willowbrook") {
+      this.worldMarkers.hideAll();
+      return;
+    }
+    this.worldMarkers.update(
+      dt,
+      camera,
+      playerPos,
+      window.innerWidth,
+      window.innerHeight,
+      markers,
+      this.currentSettings?.hintAssistance ?? "guided",
+    );
   }
 
   setTutorialHint(hint: TutorialHint | null): void {
-    if (!hint || this.worldMode !== "willowbrook") {
+    const sig = hint && this.worldMode === "willowbrook" ? `${hint.title}|${hint.body}` : "";
+    if (sig === this.lastTutorialSig) return;
+    this.lastTutorialSig = sig;
+    if (!sig || !hint) {
       this.tutorialCard.classList.add("is-hidden");
       return;
     }
@@ -1969,6 +2819,8 @@ export class GameUI {
     this.reducedMotionCheck.checked = settings.graphics.reducedMotion;
     this.companionHintsCheck.checked = settings.companionHints;
     this.hintSizeSelect.value = settings.hintTextSize;
+    this.hintAssistSelect.value = settings.hintAssistance;
+    this.breathAccessSelect.value = settings.breathAccessibility;
     document.body.classList.toggle("reduced-motion", settings.graphics.reducedMotion);
     document.body.classList.toggle("hint-large", settings.hintTextSize === "large");
 
@@ -2016,6 +2868,8 @@ export class GameUI {
     const jump = formatKeyCodeLabel(kb.jump.primary);
     const run = formatKeyCodeLabel(kb.run.primary);
     const interact = formatKeyCodeLabel(kb.interact.primary);
+    const dive = formatKeyCodeLabel(kb.dive.primary);
+    const ascend = formatKeyCodeLabel(kb.ascend.primary);
     const pause = formatKeyCodeLabel(kb.pause.primary);
 
     this.titleControlsRow.innerHTML = `
@@ -2023,13 +2877,15 @@ export class GameUI {
       <span class="control-chip">Jump: ${jump}</span>
       <span class="control-chip">Run: ${run}</span>
       <span class="control-chip">Interact: ${interact}</span>
+      <span class="control-chip">Water: ${ascend} Up / ${dive} Down</span>
+      ${this.worldMode === "willowbrook" ? '<span class="control-chip">Map &amp; Tasks: M</span>' : ""}
       <span class="control-chip">Mouse Look / Touch</span>
     `;
 
-    const mapHint = this.mapUnlocked ? " · M Map" : "";
+    const mapHint = this.mapUnlocked ? " · M Map & Tasks" : "";
     const devHint = this.isDev ? " · P Free Cam" : "";
     this.desktopHintBar.textContent =
-      `${fwd}${left}${back}${right} Move · ${run} Run · ${jump} Jump · ${interact} Interact${mapHint}${devHint} · ${pause} Menu`;
+      `${fwd}${left}${back}${right} Move · ${run} Run · ${jump} Jump · ${interact} Interact · Water ${ascend} Up/${dive} Down${mapHint}${devHint} · ${pause} Menu`;
   }
 
   setFreeCamBanner(active: boolean): void {
@@ -2062,6 +2918,7 @@ export class GameUI {
     );
 
     if (mode !== "playing") {
+      this.lastPromptSig = "";
       this.interactPromptEl.classList.add("is-hidden");
       this.lockPill.classList.add("is-hidden");
       this.touchInteractBtn.classList.add("is-hidden");
@@ -2076,7 +2933,7 @@ export class GameUI {
       this.pauseResumeBtn.textContent = "Resume";
       this.pauseSecondaryBtn.classList.remove("is-hidden");
       this.pauseTitleBtn.classList.remove("is-hidden");
-      if (!this.pauseDialog.open) {
+      if (!this.pauseDialog.open && !this.missionCompleteDialog.open) {
         this.switchSettingsTab(this.activeSettingsTab);
         this.pauseDialog.showModal();
         this.pauseDialog.scrollTop = 0;
@@ -2118,14 +2975,18 @@ export class GameUI {
   }
 
   setInteractionPrompt(prompt: InteractionPrompt | null, usingTouch: boolean): void {
+    const sig = prompt ? `${prompt.kind}|${prompt.actionHint}|${prompt.label}|${usingTouch ? 1 : 0}` : "";
+    if (sig === this.lastPromptSig) return;
+    this.lastPromptSig = sig;
+
     if (!prompt) {
       this.interactPromptEl.classList.add("is-hidden");
       this.touchInteractBtn.classList.add("is-hidden");
       return;
     }
-    this.q("#lumora-interact-key").textContent =
+    this.interactKeyEl.textContent =
       usingTouch && prompt.kind !== "boundary" ? "TAP" : prompt.actionHint;
-    this.q("#lumora-interact-label").textContent = prompt.label;
+    this.interactLabelEl.textContent = prompt.label;
     this.interactPromptEl.classList.remove("is-hidden");
 
     const canTapAction = prompt.kind !== "boundary" && prompt.kind !== "climb";
@@ -2133,11 +2994,17 @@ export class GameUI {
       const labelMap: Partial<Record<InteractionPrompt["kind"], string>> = {
         glimmer: "INSPECT",
         lantern: "EXAMINE",
+        village_lantern: "INSPECT",
         lumi: "TALK",
         rowan: "TALK",
         map: "MAP",
         checkpoint: "SAVE",
         portal: "ENTER",
+        mushroom: "GATHER",
+        stone: "ACTIVATE",
+        fragment: "TAKE",
+        grove: "CLEAR",
+        shrine: "ROTATE",
       };
       this.touchInteractBtn.textContent = labelMap[prompt.kind] ?? "ACT";
       this.touchInteractBtn.classList.remove("is-hidden");
@@ -2186,6 +3053,8 @@ export class GameUI {
       <div>LOD Wildlife Near/Far: <b>${m.wildlifeNearLod} / ${m.wildlifeFarLod}</b> | Grass: <b>${m.activeGrassInstances}</b> | Flora: <b>${m.activeFloraInstances}</b></div>
       <div>Particles: <b>${m.activeParticles}</b> | Lock: <b>${m.pointerLocked ? "YES" : "NO"}</b> | CamXYZ: <b>${m.cameraPos.map((v) => v.toFixed(1)).join(", ")}</b></div>
       <div>State: <b>${m.playerState}</b> | Clip: <b>${m.activeClip}</b> (${m.locomotionPlaybackRate.toFixed(2)}x)</div>
+      <div>Water: <b>${m.inWater ? (m.headSubmerged ? "SUBMERGED" : "SURFACE") : "DRY"}</b> | CamUW: <b>${m.cameraUnderwater ? "YES" : "NO"}</b> | Breath: <b>${m.breathSeconds.toFixed(1)}s</b> | Moon: <b>${m.moonbreathSeconds.toFixed(0)}s</b> | Fish: <b>${m.activeFish}</b></div>
+      <div>Region: <b>${m.activeRegion.toUpperCase()}</b> | Sanctuary: <b>${m.sanctuaryLoaded ? "STREAMED" : "LAZY"}</b></div>
       <div>Speed: <b>${m.achievedSpeed.toFixed(2)}</b> / ${m.requestedSpeed.toFixed(2)} m/s | FootY: <b>${m.footGroundOffset.toFixed(3)}m</b></div>
       <div>KiroPos: <b>${m.position.map((v) => v.toFixed(1)).join(", ")}</b> | Cols: <b>${m.colliderCount}</b></div>
     `;
@@ -2194,6 +3063,7 @@ export class GameUI {
   dispose(): void {
     window.removeEventListener("keydown", this.handleGlobalKeyDown, { capture: true });
     if (this.toastTimer !== null) window.clearTimeout(this.toastTimer);
+    this.worldMarkers.dispose();
     this.container.innerHTML = "";
   }
 }

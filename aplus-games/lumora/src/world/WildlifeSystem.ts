@@ -116,6 +116,40 @@ export class WildlifeSystem {
       return;
     }
 
+    // Mount preloaded wildlife synchronously immediately so renderer.compile() pre-warms all skinned shaders!
+    let allCached = true;
+    for (const species of ALL_SPECIES) {
+      if (this.desiredCounts[species] <= 0 || this.habitats[species].length === 0) continue;
+      const cached = this.assets.getWildlifeAsset(species);
+      if (!cached || !cached.farScene || (this.useNearLod && !cached.nearScene)) {
+        allCached = false;
+        break;
+      }
+    }
+
+    if (allCached) {
+      for (const species of ALL_SPECIES) {
+        if (this.desiredCounts[species] <= 0 || this.habitats[species].length === 0) continue;
+        const asset = this.assets.getWildlifeAsset(species);
+        if (!asset) continue;
+        const existing = this.agents.filter((a) => a.species === species);
+        const maxSlots = Math.min(
+          Math.max(this.desiredCounts[species], existing.length),
+          this.habitats[species].length,
+        );
+        for (let i = existing.length; i < maxSlots; i++) {
+          this.agents.push(this.spawnSpeciesAgent(species, asset, i));
+        }
+        if (this.useNearLod) {
+          for (const a of existing) {
+            this.attachNearLodIfMissing(a, asset);
+          }
+        }
+      }
+      this.syncActiveCounts();
+      return;
+    }
+
     if (!this.loadingPromise) {
       this.loadingPromise = this.ensureAgentsLoaded().finally(() => {
         this.loadingPromise = null;
@@ -254,7 +288,8 @@ export class WildlifeSystem {
     const spots = this.habitats[species];
     const home = spots[idx % spots.length];
     const spec = WILDLIFE_ASSETS[species];
-    const agent = this.createAgentBase(species, asset, home, spec.idleClip);
+    const initialClip = species === "Butterfly" ? "Fly" : spec.idleClip;
+    const agent = this.createAgentBase(species, asset, home, initialClip);
     agent.phase = idx * 1.63 + species.length * 0.41;
 
     switch (species) {
@@ -266,8 +301,8 @@ export class WildlifeSystem {
         break;
       case "Butterfly":
         agent.state = "move";
-        agent.stateTimer = 4.5 + (idx % 3) * 1.8;
-        agent.root.scale.setScalar(1.35);
+        agent.stateTimer = 3.6 + (idx % 3) * 1.4;
+        agent.root.scale.setScalar(0.96);
         this.playAgentClip(agent, "Fly", true, 0);
         break;
       case "Deer":
@@ -438,7 +473,7 @@ export class WildlifeSystem {
           this.updateBluebird(a, scaledDt);
           break;
         case "Butterfly":
-          this.updateButterfly(a, scaledDt);
+          this.updateButterfly(a, scaledDt, playerPos);
           break;
         case "Deer":
           this.updateGroundCritter(a, scaledDt, ["Graze", "Idle", "EarTwitch"], "Walk", playerPos);
@@ -498,31 +533,64 @@ export class WildlifeSystem {
     }
   }
 
-  private updateButterfly(a: WildlifeAgent, dt: number): void {
+  private updateButterfly(a: WildlifeAgent, dt: number, playerPos?: THREE.Vector3): void {
+    // Butterflies stay continuously airborne with lively wingbeats (never freeze mid-air in "Rest"!)
     a.stateTimer -= dt;
-    if (a.state === "move") {
-      const t = a.phase * 0.72;
-      const nx = a.homePos.x + Math.sin(t) * 1.85;
-      const nz = a.homePos.z + Math.sin(t * 2.0) * 0.72;
-      const ny = a.homePos.y + Math.sin(t * 2.7) * 0.34;
-
-      const dx = nx - a.root.position.x;
-      const dz = nz - a.root.position.z;
-      a.root.position.set(nx, ny, nz);
-      if (dx * dx + dz * dz > 1e-6) {
-        a.root.rotation.y = Math.atan2(dx, dz);
-      }
-
-      if (a.stateTimer <= 0) {
-        a.state = "idle";
-        a.stateTimer = 2.4 + (a.phase % 1.8);
-        this.playAgentClip(a, "Rest", true, 0.2);
-      }
-    } else if (a.stateTimer <= 0) {
-      a.state = "move";
-      a.stateTimer = 5.2 + (a.phase % 3.2);
-      this.playAgentClip(a, "Flutter", true, 0.2);
+    if (a.stateTimer <= 0) {
+      const nextClip = a.currentClip === "Fly" ? "Flutter" : "Fly";
+      this.playAgentClip(a, nextClip, true, 0.25);
+      a.stateTimer = nextClip === "Flutter" ? 2.4 + (a.phase % 1.6) : 3.8 + (a.phase % 2.4);
     }
+
+    // Smooth meandering figure-8 flight path (continuous phase = zero mid-air pauses or jumps)
+    const speedMod = a.currentClip === "Flutter" ? 0.65 : 1.0;
+    a.flightProgress += dt * 0.72 * speedMod;
+    const t = a.flightProgress + a.homePos.x * 0.37;
+
+    let tx = a.homePos.x + Math.sin(t) * 1.95 + Math.cos(t * 0.43) * 0.55;
+    let tz = a.homePos.z + Math.sin(t * 2.0) * 0.85 + Math.sin(t * 0.57) * 0.42;
+    let ty = a.homePos.y + 0.16 + Math.sin(t * 2.9) * 0.32 + Math.cos(t * 4.7) * 0.09;
+
+    // Gentle playful flutter upward & aside when Kiro walks very close so it never clips into Kiro's head
+    if (playerPos) {
+      const ex = a.root.position.x - playerPos.x;
+      const ez = a.root.position.z - playerPos.z;
+      const distSq = ex * ex + ez * ez;
+      if (distSq < 2.2 * 2.2) {
+        const dist = Math.max(0.15, Math.sqrt(distSq));
+        const repel = (2.2 - dist) / 2.2;
+        tx += (ex / dist) * repel * 1.25;
+        tz += (ez / dist) * repel * 1.25;
+        ty += repel * 0.78;
+      }
+    }
+
+    // Smooth position follow (prevents snapping when Kiro approaches or wingbeat cadence changes)
+    const follow = 1 - Math.exp(-3.8 * dt);
+    const prevX = a.root.position.x;
+    const prevZ = a.root.position.z;
+    a.root.position.x += (tx - a.root.position.x) * follow;
+    a.root.position.y += (ty - a.root.position.y) * follow;
+    a.root.position.z += (tz - a.root.position.z) * follow;
+
+    // Smooth flight heading + subtle natural banking & pitch tilt
+    const dx = a.root.position.x - prevX;
+    const dz = a.root.position.z - prevZ;
+    const horizSpeedSq = dx * dx + dz * dz;
+    if (horizSpeedSq > 1e-7) {
+      const targetYaw = Math.atan2(dx, dz);
+      let deltaYaw = targetYaw - a.root.rotation.y;
+      while (deltaYaw > Math.PI) deltaYaw -= Math.PI * 2;
+      while (deltaYaw < -Math.PI) deltaYaw += Math.PI * 2;
+      a.root.rotation.y += deltaYaw * Math.min(1, 7.5 * dt);
+
+      const bankTarget = Math.max(-0.28, Math.min(0.28, -deltaYaw * 0.85));
+      a.root.rotation.z += (bankTarget - a.root.rotation.z) * Math.min(1, 6.0 * dt);
+    } else {
+      a.root.rotation.z *= Math.max(0, 1 - 5.0 * dt);
+    }
+    const pitchTarget = 0.08 + Math.sin(t * 2.9) * 0.1;
+    a.root.rotation.x += (pitchTarget - a.root.rotation.x) * Math.min(1, 5.0 * dt);
   }
 
   private updateGroundCritter(

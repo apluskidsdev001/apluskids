@@ -2,17 +2,25 @@ import * as THREE from "three";
 import type { PhysicsWorld } from "../engine/PhysicsWorld";
 import type { InputSnapshot } from "../types/game";
 
-const MIN_PITCH = -0.26;
-const MAX_PITCH = 1.04;
-const MIN_DISTANCE = 3.2;
+const MIN_PITCH_LAND = -0.26;
+const MAX_PITCH_LAND = 1.04;
+const MIN_PITCH_SWIM = -0.96; // Allows looking comfortably upward (~55 deg) for mouse-directed ascent & skylight reveal!
+const MAX_PITCH_SWIM = 1.08;
+const MIN_DISTANCE = 2.6;
 const MAX_DISTANCE = 9.0;
 const DEFAULT_DISTANCE = 5.6;
+const TUNNEL_IDEAL_DISTANCE = 3.95;
 
 export interface CameraControlSettings {
   sensitivityX: number;
   sensitivityY: number;
   touchSensitivity: number;
   invertY: boolean;
+}
+
+export interface CameraEnvironmentContext {
+  inSwimMode?: boolean;
+  inTunnel?: boolean;
 }
 
 export class CameraController {
@@ -23,6 +31,7 @@ export class CameraController {
   private targetPitch = 0.24;
   private targetDistance = DEFAULT_DISTANCE;
   private currentDistance = DEFAULT_DISTANCE;
+  private smoothTargetDistance = DEFAULT_DISTANCE;
 
   private sensitivityX = 1.0;
   private sensitivityY = 0.85;
@@ -33,6 +42,12 @@ export class CameraController {
   private readonly desiredDir = new THREE.Vector3();
   private readonly desiredPos = new THREE.Vector3();
   private initialized = false;
+
+  // Lightweight cinematic focus glide (Sanctuary Awakening & Lumi Emergence; zero jump on release!)
+  private cinematicActive = false;
+  private readonly cinematicCamPos = new THREE.Vector3();
+  private readonly cinematicLookAt = new THREE.Vector3();
+  private readonly cinematicCurLook = new THREE.Vector3();
 
   // Dev Free-Fly Camera state (toggled via 'P' key for LOD & environment inspection)
   private freeCamActive = false;
@@ -62,6 +77,18 @@ export class CameraController {
 
   getPitch(): number {
     return this.freeCamActive ? this.freePitch : this.pitch;
+  }
+
+  getCurrentDistance(): number {
+    return this.currentDistance;
+  }
+
+  /** Test helper to set exact third-person yaw & pitch cleanly without fighting damping. */
+  setAnglesImmediate(yaw: number, pitch: number): void {
+    this.yaw = yaw;
+    this.targetYaw = yaw;
+    this.pitch = THREE.MathUtils.clamp(pitch, MIN_PITCH_SWIM, MAX_PITCH_SWIM);
+    this.targetPitch = this.pitch;
   }
 
   isFreeCamActive(): boolean {
@@ -174,17 +201,55 @@ export class CameraController {
     this.camera.updateProjectionMatrix();
   }
 
+  /** Smoothly guides camera to a focal shot (Sanctuary Awakening / Lumi Rescue), respecting reduced motion. */
+  setCinematicFocus(camPos: THREE.Vector3, lookAt: THREE.Vector3, instant = false): void {
+    if (!this.cinematicActive) {
+      this.cinematicCurLook.copy(this.smoothFocus);
+    }
+    this.cinematicActive = true;
+    this.cinematicCamPos.copy(camPos);
+    this.cinematicLookAt.copy(lookAt);
+    if (instant) {
+      this.camera.position.copy(camPos);
+      this.cinematicCurLook.copy(lookAt);
+      this.camera.lookAt(lookAt);
+    }
+  }
+
+  clearCinematicFocus(): void {
+    if (!this.cinematicActive) return;
+    this.cinematicActive = false;
+  }
+
+  isCinematicFocusActive(): boolean {
+    return this.cinematicActive;
+  }
+
+  updateCinematicFocus(dt: number): void {
+    if (!this.cinematicActive) return;
+    const alpha = 1 - Math.exp(-3.4 * dt);
+    this.camera.position.lerp(this.cinematicCamPos, alpha);
+    this.cinematicCurLook.lerp(this.cinematicLookAt, alpha);
+    this.camera.lookAt(this.cinematicCurLook);
+  }
+
   update(
     dt: number,
     focus: THREE.Vector3,
     input: InputSnapshot,
     physics: PhysicsWorld,
     orbitShowcase = false,
+    context?: CameraEnvironmentContext,
   ): void {
     if (!this.initialized) {
       this.smoothFocus.copy(focus);
       this.initialized = true;
     }
+
+    const inSwim = Boolean(context?.inSwimMode);
+    const inTunnel = Boolean(context?.inTunnel);
+    const minPitch = inSwim ? MIN_PITCH_SWIM : MIN_PITCH_LAND;
+    const maxPitch = inSwim ? MAX_PITCH_SWIM : MAX_PITCH_LAND;
 
     if (orbitShowcase) {
       this.targetYaw += dt * 0.22;
@@ -206,9 +271,12 @@ export class CameraController {
         const ySign = this.invertY ? -1 : 1;
         this.targetPitch = THREE.MathUtils.clamp(
           this.targetPitch + input.lookDeltaY * baseScaleY * ySign,
-          MIN_PITCH,
-          MAX_PITCH,
+          minPitch,
+          maxPitch,
         );
+      } else {
+        // Gently clamp pitch back into comfortable land bounds upon leaving water
+        this.targetPitch = THREE.MathUtils.clamp(this.targetPitch, minPitch, maxPitch);
       }
 
       if (input.zoomDelta !== 0) {
@@ -221,11 +289,11 @@ export class CameraController {
     }
 
     // Smooth angular damping eliminates mouse/touch micro-jitter while staying responsive
-    const rotAlpha = 1 - Math.exp(-28 * dt);
+    const rotAlpha = 1 - Math.exp(-26 * dt);
     this.yaw += (this.targetYaw - this.yaw) * rotAlpha;
     this.pitch += (this.targetPitch - this.pitch) * rotAlpha;
 
-    const followAlpha = 1 - Math.exp(-13 * dt);
+    const followAlpha = 1 - Math.exp(-(inTunnel ? 15 : 13) * dt);
     this.smoothFocus.lerp(focus, followAlpha);
 
     // Direction from focus to camera
@@ -236,8 +304,20 @@ export class CameraController {
       Math.cos(this.yaw) * cosPitch,
     );
 
-    const safeDist = physics.castCameraRay(this.smoothFocus, this.desiredDir, this.targetDistance);
-    const distRate = safeDist < this.currentDistance ? 24 : 7.5;
+    // Naturally tuck camera closer in enclosed underwater cave tunnels so walls/ceilings never feel cramped
+    const desiredBaseDist = inTunnel
+      ? Math.min(this.targetDistance, TUNNEL_IDEAL_DISTANCE)
+      : this.targetDistance;
+    this.smoothTargetDistance +=
+      (desiredBaseDist - this.smoothTargetDistance) * (1 - Math.exp(-4.8 * dt));
+
+    const safeDist = physics.castCameraRay(
+      this.smoothFocus,
+      this.desiredDir,
+      this.smoothTargetDistance,
+      inTunnel ? 0.48 : 0.42,
+    );
+    const distRate = safeDist < this.currentDistance ? 18.0 : 5.5;
     this.currentDistance += (safeDist - this.currentDistance) * (1 - Math.exp(-distRate * dt));
 
     this.applyCameraTransform(this.smoothFocus, this.currentDistance);

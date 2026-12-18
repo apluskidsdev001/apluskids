@@ -6,6 +6,36 @@ import type {
 
 export const KIRO_ASSET_PATH = "assets/characters/Kiro.glb";
 
+export const KIRO_EXTRA_FBX_ANIMATIONS: {
+  clipName: KiroClipName;
+  path: string;
+  stripHorizontalRootMotion: boolean;
+  hipsVerticalBiasM: number;
+  clampVerticalDeltaM?: [number, number];
+}[] = [
+  {
+    clipName: "RunToDive",
+    path: "assets/animations/Run_To_Dive.fbx",
+    stripHorizontalRootMotion: true,
+    hipsVerticalBiasM: 0.0,
+    clampVerticalDeltaM: [-0.36, 0.22],
+  },
+  {
+    clipName: "TreadingWater",
+    path: "assets/animations/Treading_Water.fbx",
+    stripHorizontalRootMotion: true,
+    hipsVerticalBiasM: 0.0,
+    clampVerticalDeltaM: [-0.14, 0.14],
+  },
+  {
+    clipName: "Swimming",
+    path: "assets/animations/Swimming.fbx",
+    stripHorizontalRootMotion: true,
+    hipsVerticalBiasM: 0.12,
+    clampVerticalDeltaM: [-0.18, 0.18],
+  },
+];
+
 export const KIRO_EXPECTED_ANIMATIONS: readonly KiroClipName[] = [
   "Idle",
   "Walk",
@@ -27,6 +57,9 @@ export const KIRO_EXPECTED_ANIMATIONS: readonly KiroClipName[] = [
   "HangIdle",
   "CrouchIdle",
   "CrouchWalk",
+  "RunToDive",
+  "TreadingWater",
+  "Swimming",
 ] as const;
 
 /** Clips whose Mixamo hips bone carries baked displacement that must be controlled in code. */
@@ -40,6 +73,9 @@ export const KIRO_ROOT_MOTION_CLIPS: ReadonlySet<KiroClipName> = new Set([
   "HitReaction",
   "Jump",
   "Land",
+  "RunToDive",
+  "TreadingWater",
+  "Swimming",
 ]);
 
 export interface EnvAssetConfig {

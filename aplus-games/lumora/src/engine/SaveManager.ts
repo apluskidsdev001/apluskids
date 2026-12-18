@@ -1,6 +1,8 @@
 import type {
+  BreathAccessibilityMode,
   ControlAction,
   GraphicsAdvancedSettings,
+  HintAssistanceMode,
   HintTextSize,
   KeyBindings,
   LevelProgress,
@@ -28,7 +30,9 @@ export const DEFAULT_KEY_BINDINGS: KeyBindings = {
   jump: { primary: "Space" },
   run: { primary: "ShiftLeft", secondary: "ShiftRight" },
   crouch: { primary: "ControlLeft", secondary: "KeyC" },
-  interact: { primary: "KeyE" },
+  interact: { primary: "KeyF" },
+  dive: { primary: "KeyQ", secondary: "ArrowDown" },
+  ascend: { primary: "KeyE", secondary: "ArrowUp" },
   pause: { primary: "Escape" },
 };
 
@@ -60,7 +64,9 @@ export const DEFAULT_SETTINGS: UserSettings = {
   muted: false,
   volume: 0.72,
   hintTextSize: "normal",
+  hintAssistance: "guided",
   companionHints: true,
+  breathAccessibility: "standard",
   keyBindings: cloneBindings(DEFAULT_KEY_BINDINGS),
   mobile: { ...DEFAULT_MOBILE_SETTINGS },
 };
@@ -141,6 +147,14 @@ function isHintSize(value: unknown): value is HintTextSize {
   return value === "normal" || value === "large";
 }
 
+function isHintAssistance(value: unknown): value is HintAssistanceMode {
+  return value === "minimal" || value === "guided" || value === "direct";
+}
+
+function isBreathAccessibility(value: unknown): value is BreathAccessibilityMode {
+  return value === "standard" || value === "extended" || value === "unlimited";
+}
+
 function isObjectiveStatus(value: unknown): value is ObjectiveStatus {
   return (
     value === "available" ||
@@ -171,6 +185,17 @@ function sanitizeKeyBindings(raw: unknown): KeyBindings {
   }
   if (result.pause.secondary === "KeyP") {
     delete result.pause.secondary;
+  }
+  // Automatically migrate unmodified legacy defaults (E=Interact, ArrowDown/Up=Dive/Ascend)
+  // to the upgraded ergonomic layout (F=Interact, E=Up in Water, Q=Down in Water) while keeping saves intact!
+  if (
+    result.interact.primary === "KeyE" &&
+    result.dive.primary === "ArrowDown" &&
+    result.ascend.primary === "ArrowUp"
+  ) {
+    result.interact = { primary: "KeyF" };
+    result.dive = { primary: "KeyQ", secondary: "ArrowDown" };
+    result.ascend = { primary: "KeyE", secondary: "ArrowUp" };
   }
   return result;
 }
@@ -239,11 +264,12 @@ function sanitizeMission01(raw: unknown): Mission01SaveState | null {
     Array.isArray(rawPos) &&
     rawPos.length === 3 &&
     rawPos.every((v) => typeof v === "number" && Number.isFinite(v)) &&
-    Math.abs(rawPos[0]) <= 55 &&
-    rawPos[2] >= -96 &&
-    rawPos[2] <= 40 &&
-    rawPos[1] >= -5 &&
-    rawPos[1] <= 30;
+    rawPos[0] >= -162 &&
+    rawPos[0] <= 78 &&
+    rawPos[2] >= -158 &&
+    rawPos[2] <= 55 &&
+    rawPos[1] >= -18 &&
+    rawPos[1] <= 36;
 
   const spawnPos: Vec3Tuple = validPos
     ? [rawPos[0], rawPos[1], rawPos[2]]
@@ -254,9 +280,46 @@ function sanitizeMission01(raw: unknown): Mission01SaveState | null {
       : Math.PI;
 
   const rawFlags = (m.flags ?? {}) as Partial<Mission01Flags>;
+  const rawMushrooms = Array.isArray(rawFlags.moonbreathMushroomsFound)
+    ? Array.from(
+        new Set(
+          rawFlags.moonbreathMushroomsFound.filter(
+            (id): id is string => typeof id === "string" && id.length > 0 && id.length <= 40,
+          ),
+        ),
+      )
+    : [];
+  const rawSanctuaryClues = Array.isArray(rawFlags.sanctuaryCluesFound)
+    ? Array.from(
+        new Set(
+          rawFlags.sanctuaryCluesFound.filter(
+            (id): id is string => typeof id === "string" && id.length > 0 && id.length <= 40,
+          ),
+        ),
+      )
+    : [];
+  const rawReturnBarks = Array.isArray(rawFlags.lumiReturnBarksSeen)
+    ? Array.from(
+        new Set(
+          rawFlags.lumiReturnBarksSeen.filter(
+            (id): id is string => typeof id === "string" && id.length > 0 && id.length <= 40,
+          ),
+        ),
+      )
+    : [];
+  const rawPlacedCount =
+    typeof rawFlags.fragmentsPlacedCount === "number" && Number.isFinite(rawFlags.fragmentsPlacedCount)
+      ? clamp(Math.floor(rawFlags.fragmentsPlacedCount), 0, 3)
+      : 0;
+
   const flags: Mission01Flags = {
+    openingCinematicSeen: Boolean(rawFlags.openingCinematicSeen),
     enteredVillageSquare: Boolean(rawFlags.enteredVillageSquare),
     visitedOverlook: Boolean(rawFlags.visitedOverlook),
+    rowanMorningSpoken: Boolean(rawFlags.rowanMorningSpoken),
+    villageLanternInvestigated: Boolean(rawFlags.villageLanternInvestigated),
+    villageReflectorFound: Boolean(rawFlags.villageReflectorFound),
+    villageLanternRestored: Boolean(rawFlags.villageLanternRestored),
     glimmerDiscovered: Boolean(rawFlags.glimmerDiscovered),
     glimmerInspected: Boolean(rawFlags.glimmerInspected),
     part01Complete: Boolean(rawFlags.part01Complete),
@@ -265,8 +328,42 @@ function sanitizeMission01(raw: unknown): Mission01SaveState | null {
     clearingEntered: Boolean(rawFlags.clearingEntered),
     lanternShellExamined: Boolean(rawFlags.lanternShellExamined),
     lanternPulseTriggered: Boolean(rawFlags.lanternPulseTriggered),
+    lumiRescueRequested: Boolean(rawFlags.lumiRescueRequested),
+    pondLightstoneActivated: Boolean(rawFlags.pondLightstoneActivated),
+    moonbreathStoneInspected: Boolean(rawFlags.moonbreathStoneInspected),
+    moonbreathMushroomsFound: rawMushrooms,
+    moonbreathStoneActivated: Boolean(rawFlags.moonbreathStoneActivated),
+    sanctuaryPassageDiscovered: Boolean(rawFlags.sanctuaryPassageDiscovered),
+    sanctuaryDiscovered: Boolean(rawFlags.sanctuaryDiscovered),
+    sanctuaryLightstoneActivated: Boolean(rawFlags.sanctuaryLightstoneActivated),
+    sanctuaryPedestalDiscovered: Boolean(
+      rawFlags.sanctuaryPedestalDiscovered || rawFlags.sanctuaryMechanismExamined,
+    ),
+    sanctuaryMechanismExamined: Boolean(rawFlags.sanctuaryMechanismExamined),
+    sanctuaryConduit1Active: Boolean(rawFlags.sanctuaryConduit1Active),
+    sanctuaryCluesFound: rawSanctuaryClues,
+    sanctuaryConduit2Active: Boolean(rawFlags.sanctuaryConduit2Active || rawFlags.sanctuaryPuzzleSolved),
+    sanctuaryConduit3Active: Boolean(rawFlags.sanctuaryConduit3Active),
+    sanctuaryAwakened: Boolean(rawFlags.sanctuaryAwakened),
+    sanctuaryPuzzleSolved: Boolean(rawFlags.sanctuaryPuzzleSolved || rawFlags.sanctuaryConduit2Active),
+    sanctuaryShortcutUnlocked: Boolean(
+      rawFlags.sanctuaryShortcutUnlocked || rawFlags.fragmentSanctuaryFound || rawFlags.fragmentPondFound,
+    ),
+    fragmentSanctuaryFound: Boolean(rawFlags.fragmentSanctuaryFound || rawFlags.fragmentPondFound),
+    fragmentPondFound: Boolean(rawFlags.fragmentSanctuaryFound || rawFlags.fragmentPondFound),
+    groveObstructionCleared: Boolean(rawFlags.groveObstructionCleared),
+    fragmentGroveFound: Boolean(rawFlags.fragmentGroveFound),
+    shrineSolved: Boolean(rawFlags.shrineSolved),
+    fragmentShrineFound: Boolean(rawFlags.fragmentShrineFound),
+    lumiCheckIn1Seen: Boolean(rawFlags.lumiCheckIn1Seen),
+    lumiCheckIn2Seen: Boolean(rawFlags.lumiCheckIn2Seen),
+    lumiReturnAllThreeDialogueSeen: Boolean(
+      rawFlags.lumiReturnAllThreeDialogueSeen || rawFlags.lumiAwakened,
+    ),
+    fragmentsPlacedCount: rawPlacedCount,
     lumiAwakened: Boolean(rawFlags.lumiAwakened),
     lumiCompanionActive: Boolean(rawFlags.lumiCompanionActive),
+    lumiReturnBarksSeen: rawReturnBarks,
     returnedToVillage: Boolean(rawFlags.returnedToVillage),
     rowanSpoken: Boolean(rawFlags.rowanSpoken),
     mapExamined: Boolean(rawFlags.mapExamined),
@@ -277,7 +374,7 @@ function sanitizeMission01(raw: unknown): Mission01SaveState | null {
     tutorialDismissed: Boolean(rawFlags.tutorialDismissed),
   };
 
-  // Enforce strict causal consistency on load
+  // Enforce strict causal consistency & full backward compatibility for existing saves!
   if (flags.mission01Complete) flags.officialCheckpointActivated = true;
   if (flags.officialCheckpointActivated) flags.mapExamined = true;
   if (flags.mapExamined) {
@@ -287,15 +384,103 @@ function sanitizeMission01(raw: unknown): Mission01SaveState | null {
   if (flags.rowanSpoken) flags.returnedToVillage = true;
   if (flags.returnedToVillage) flags.lumiAwakened = true;
   if (flags.lumiAwakened) {
+    // Legacy saves that already awakened Lumi auto-satisfy the rescue quest so returning players stay valid!
     flags.lumiCompanionActive = true;
+    flags.lumiRescueRequested = true;
     flags.lanternPulseTriggered = true;
+    flags.fragmentSanctuaryFound = true;
+    flags.fragmentPondFound = true;
+    flags.sanctuaryPassageDiscovered = true;
+    flags.sanctuaryDiscovered = true;
+    flags.sanctuaryLightstoneActivated = true;
+    flags.sanctuaryPedestalDiscovered = true;
+    flags.sanctuaryMechanismExamined = true;
+    flags.sanctuaryConduit1Active = true;
+    flags.sanctuaryCluesFound = ["sanc_clue_1", "sanc_clue_2", "sanc_clue_3"];
+    flags.sanctuaryConduit2Active = true;
+    flags.sanctuaryConduit3Active = true;
+    flags.sanctuaryAwakened = true;
+    flags.sanctuaryPuzzleSolved = true;
+    flags.sanctuaryShortcutUnlocked = true;
+    flags.lumiReturnAllThreeDialogueSeen = true;
+    flags.fragmentGroveFound = true;
+    flags.fragmentShrineFound = true;
+    flags.groveObstructionCleared = true;
+    flags.shrineSolved = true;
+    flags.moonbreathStoneActivated = true;
+    flags.moonbreathStoneInspected = true;
+    flags.moonbreathMushroomsFound = ["mb_tree", "mb_waterfall", "mb_alcove"];
+    flags.fragmentsPlacedCount = 3;
   }
+  if (flags.fragmentSanctuaryFound) {
+    flags.fragmentPondFound = true;
+    flags.sanctuaryPuzzleSolved = true;
+    flags.sanctuaryDiscovered = true;
+    flags.sanctuaryPassageDiscovered = true;
+    flags.moonbreathStoneActivated = true;
+  }
+  if (flags.sanctuaryPuzzleSolved) {
+    flags.sanctuaryMechanismExamined = true;
+    flags.sanctuaryDiscovered = true;
+    flags.sanctuaryPassageDiscovered = true;
+    flags.moonbreathStoneActivated = true;
+  }
+  if (flags.sanctuaryDiscovered) {
+    flags.sanctuaryPassageDiscovered = true;
+  }
+  if (flags.fragmentPondFound) {
+    flags.moonbreathStoneActivated = true;
+    flags.lumiRescueRequested = true;
+  }
+  if (flags.fragmentGroveFound) {
+    flags.groveObstructionCleared = true;
+    flags.lumiRescueRequested = true;
+  }
+  if (flags.fragmentShrineFound) {
+    flags.shrineSolved = true;
+    flags.lumiRescueRequested = true;
+  }
+  if (flags.moonbreathStoneActivated) {
+    flags.moonbreathStoneInspected = true;
+    flags.moonbreathMushroomsFound = ["mb_tree", "mb_waterfall", "mb_alcove"];
+  }
+  if (flags.lumiRescueRequested) flags.lanternPulseTriggered = true;
   if (flags.lanternPulseTriggered) flags.lanternShellExamined = true;
   if (flags.lanternShellExamined) flags.clearingEntered = true;
   if (flags.clearingEntered) flags.glimmerInspected = true;
   if (flags.glimmerInspected) {
     flags.glimmerDiscovered = true;
     flags.part01Complete = true;
+  }
+  // Any legacy save that already progressed to the woodland glimmer or beyond auto-completes the new opening!
+  if (flags.glimmerDiscovered) {
+    flags.villageLanternRestored = true;
+  }
+  if (flags.villageLanternRestored) {
+    flags.villageReflectorFound = true;
+    flags.villageLanternInvestigated = true;
+    flags.rowanMorningSpoken = true;
+    flags.enteredVillageSquare = true;
+    flags.openingCinematicSeen = true;
+  }
+  if (flags.villageReflectorFound) {
+    flags.villageLanternInvestigated = true;
+    flags.rowanMorningSpoken = true;
+    flags.enteredVillageSquare = true;
+    flags.openingCinematicSeen = true;
+  }
+  if (flags.villageLanternInvestigated) {
+    flags.rowanMorningSpoken = true;
+    flags.enteredVillageSquare = true;
+    flags.openingCinematicSeen = true;
+  }
+  if (flags.rowanMorningSpoken) {
+    flags.enteredVillageSquare = true;
+    flags.openingCinematicSeen = true;
+  }
+  // Returning players who already saved inside Willowbrook do not get forced back into the intro cinematic
+  if (flags.enteredVillageSquare || flags.visitedOverlook) {
+    flags.openingCinematicSeen = true;
   }
 
   const objectives: Record<string, ObjectiveStatus> = {};
@@ -410,7 +595,13 @@ export class SaveManager {
             ? clamp(s.volume, 0, 1)
             : DEFAULT_SETTINGS.volume,
         hintTextSize: isHintSize(s?.hintTextSize) ? s.hintTextSize : DEFAULT_SETTINGS.hintTextSize,
+        hintAssistance: isHintAssistance(s?.hintAssistance)
+          ? s.hintAssistance
+          : DEFAULT_SETTINGS.hintAssistance,
         companionHints: typeof s?.companionHints === "boolean" ? s.companionHints : true,
+        breathAccessibility: isBreathAccessibility(s?.breathAccessibility)
+          ? s.breathAccessibility
+          : DEFAULT_SETTINGS.breathAccessibility,
         keyBindings: sanitizeKeyBindings(s?.keyBindings),
         mobile: sanitizeMobile(s?.mobile),
       };
@@ -501,7 +692,11 @@ export class SaveManager {
     return {
       ...this.data.mission01,
       objectives: { ...this.data.mission01.objectives },
-      flags: { ...this.data.mission01.flags },
+      flags: {
+        ...this.data.mission01.flags,
+        moonbreathMushroomsFound: [...this.data.mission01.flags.moonbreathMushroomsFound],
+        lumiReturnBarksSeen: [...this.data.mission01.flags.lumiReturnBarksSeen],
+      },
       lastValidSpawn: {
         position: [...this.data.mission01.lastValidSpawn.position] as Vec3Tuple,
         facingY: this.data.mission01.lastValidSpawn.facingY,
@@ -513,7 +708,11 @@ export class SaveManager {
     this.data.mission01 = {
       ...state,
       objectives: { ...state.objectives },
-      flags: { ...state.flags },
+      flags: {
+        ...state.flags,
+        moonbreathMushroomsFound: [...state.flags.moonbreathMushroomsFound],
+        lumiReturnBarksSeen: [...state.flags.lumiReturnBarksSeen],
+      },
       lastValidSpawn: {
         position: [...state.lastValidSpawn.position] as Vec3Tuple,
         facingY: state.lastValidSpawn.facingY,

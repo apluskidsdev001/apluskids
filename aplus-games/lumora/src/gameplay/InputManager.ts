@@ -35,6 +35,9 @@ export class InputManager {
   private joyY = 0;
   private joySprint = false;
   private touchJumpHeld = false;
+  private touchDiveHeld = false;
+  private touchAscendHeld = false;
+  private inSwimWater = false;
   private touchLookPointerId: number | null = null;
   private touchLookLastX = 0;
   private touchLookLastY = 0;
@@ -51,6 +54,8 @@ export class InputManager {
     run: false,
     jumpHeld: false,
     jumpPressed: false,
+    diveHeld: false,
+    ascendHeld: false,
     interactPressed: false,
     crouchTogglePressed: false,
     slidePressed: false,
@@ -112,9 +117,12 @@ export class InputManager {
   }
 
   setGameplayActive(active: boolean): void {
+    const changed = this.gameplayActive !== active;
     this.gameplayActive = active;
-    if (!active) {
+    if (changed) {
       this.clearTransient();
+    }
+    if (!active) {
       this.releasePointerLock();
     }
   }
@@ -184,6 +192,21 @@ export class InputManager {
     this.touchJumpHeld = false;
   }
 
+  triggerVirtualDive(held: boolean): void {
+    if (held) this.usingTouch = true;
+    this.touchDiveHeld = held;
+  }
+
+  triggerVirtualAscend(held: boolean): void {
+    if (held) this.usingTouch = true;
+    this.touchAscendHeld = held;
+  }
+
+  /** Context flag: while Kiro is in swimmable water, ArrowDown/ArrowUp act strictly as dive/ascend without moving forward/back. */
+  setSwimWaterContext(inSwimWater: boolean): void {
+    this.inSwimWater = inSwimWater;
+  }
+
   triggerVirtualInteract(): void {
     this.usingTouch = true;
     this.interactQueued = true;
@@ -220,6 +243,8 @@ export class InputManager {
       this.matchesAction(code, "moveLeft") ||
       this.matchesAction(code, "moveRight") ||
       this.matchesAction(code, "jump") ||
+      this.matchesAction(code, "dive") ||
+      this.matchesAction(code, "ascend") ||
       code === "Space" ||
       code === "ArrowUp" ||
       code === "ArrowDown" ||
@@ -228,14 +253,26 @@ export class InputManager {
     );
   }
 
+  private isActionHeldExcludingSwimVertical(action: "moveForward" | "moveBackward"): boolean {
+    const slot = this.bindings[action];
+    const check = (code: string | undefined): boolean => {
+      if (!code || !this.keys.has(code)) return false;
+      if (this.inSwimWater && (this.matchesAction(code, "dive") || this.matchesAction(code, "ascend"))) {
+        return false;
+      }
+      return true;
+    };
+    return check(slot.primary) || check(slot.secondary);
+  }
+
   /** Consumes frame-scoped deltas & edge triggers into a reusable snapshot object (zero allocations). */
   sample(): InputSnapshot {
     let kbX = 0;
     let kbY = 0;
     if (this.isActionHeld("moveLeft")) kbX -= 1;
     if (this.isActionHeld("moveRight")) kbX += 1;
-    if (this.isActionHeld("moveForward")) kbY += 1;
-    if (this.isActionHeld("moveBackward")) kbY -= 1;
+    if (this.isActionHeldExcludingSwimVertical("moveForward")) kbY += 1;
+    if (this.isActionHeldExcludingSwimVertical("moveBackward")) kbY -= 1;
 
     const kbLen = Math.hypot(kbX, kbY);
     if (kbLen > 1) {
@@ -249,6 +286,9 @@ export class InputManager {
     this.snapshot.run = this.isActionHeld("run") || (useJoy && this.joySprint);
     this.snapshot.jumpHeld = this.isActionHeld("jump") || this.touchJumpHeld;
     this.snapshot.jumpPressed = this.jumpQueued;
+    this.snapshot.diveHeld = this.inSwimWater && (this.isActionHeld("dive") || this.touchDiveHeld);
+    this.snapshot.ascendHeld =
+      this.inSwimWater && (this.isActionHeld("ascend") || this.touchAscendHeld);
     this.snapshot.interactPressed = this.interactQueued;
     this.snapshot.crouchTogglePressed = this.crouchToggleQueued;
     this.snapshot.slidePressed = this.slideQueued;
@@ -296,6 +336,8 @@ export class InputManager {
     this.joyY = 0;
     this.joySprint = false;
     this.touchJumpHeld = false;
+    this.touchDiveHeld = false;
+    this.touchAscendHeld = false;
     this.pointerDragging = false;
     this.dragPointerId = null;
     this.touchLookPointerId = null;
@@ -337,7 +379,7 @@ export class InputManager {
   };
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
-    if (this.rebindingActive) return;
+    if (this.rebindingActive || event.defaultPrevented) return;
 
     if (event.code === "Escape" || this.matchesAction(event.code, "pause")) {
       if (this.gameplayActive && !event.repeat) {

@@ -1,21 +1,30 @@
-export type FootstepSurface = "dirt" | "stone" | "grass" | "woodland";
+export type FootstepSurface = "dirt" | "stone" | "grass" | "woodland" | "water";
 
 export class AudioManager {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
+  private underwaterFilter: BiquadFilterNode | null = null;
   private ambienceGain: GainNode | null = null;
   private breezeSource: AudioBufferSourceNode | null = null;
   private breezeFilter: BiquadFilterNode | null = null;
   private brookGain: GainNode | null = null;
   private brookFilter: BiquadFilterNode | null = null;
   private brookSource: AudioBufferSourceNode | null = null;
+  private splashNoiseBuffer: AudioBuffer | null = null;
+  private underwaterMix = 0;
 
   private muted: boolean;
   private volume: number;
   private ambienceRequested = false;
+  private ambienceDuck = 1.0;
   private dawnMode = true;
   private birdChirpTimer = 3.8;
   private owlHootTimer = 8.5;
+  private musicPhraseTimer = 2.6;
+  private musicPhraseIndex = 0;
+  private woodlandCallTimer = 3.2;
+  private glimmerCallProximity = 0;
+  private glimmerStereoPan = 0;
   private breezePhase = 0;
   private brookProximity = 0;
   private woodlandDepth = 0;
@@ -39,9 +48,15 @@ export class AudioManager {
       if (!AudioCtor) return;
       try {
         this.ctx = new AudioCtor();
+        this.underwaterFilter = this.ctx.createBiquadFilter();
+        this.underwaterFilter.type = "lowpass";
+        this.underwaterFilter.frequency.value = 18000;
+        this.underwaterFilter.Q.value = 0.7;
+
         this.masterGain = this.ctx.createGain();
         this.masterGain.gain.value = this.muted ? 0 : this.volume;
-        this.masterGain.connect(this.ctx.destination);
+        this.masterGain.connect(this.underwaterFilter);
+        this.underwaterFilter.connect(this.ctx.destination);
       } catch {
         this.ctx = null;
       }
@@ -68,17 +83,31 @@ export class AudioManager {
     this.updateAmbienceGain();
   }
 
-  /** Feeds real-world positional sound context (surface material, stream proximity, woodland depth). */
+  /** Smoothly muffles ambient & world audio via low-pass filter when the active camera dips beneath water. */
+  setUnderwaterMode(underwater: boolean, depthBelowSurface = 0): void {
+    const target = underwater ? Math.min(1, 0.7 + depthBelowSurface * 0.12) : 0;
+    this.underwaterMix = target;
+    if (!this.ctx || !this.underwaterFilter) return;
+    const cutoff = underwater ? Math.max(240, 440 - depthBelowSurface * 40) : 18000;
+    this.underwaterFilter.frequency.setTargetAtTime(cutoff, this.ctx.currentTime, 0.12);
+    this.underwaterFilter.Q.setTargetAtTime(underwater ? 1.35 : 0.7, this.ctx.currentTime, 0.12);
+  }
+
+  /** Feeds real-world positional sound context (surface material, stream proximity, woodland depth & glimmer cue). */
   setEnvironmentContext(
     surface: FootstepSurface,
     brookProximity: number,
     woodlandDepth: number,
     nearAncientTree: boolean,
+    glimmerCallProximity = 0,
+    glimmerStereoPan = 0,
   ): void {
     this.surface = surface;
     this.brookProximity = Math.max(0, Math.min(1, brookProximity));
     this.woodlandDepth = Math.max(0, Math.min(1, woodlandDepth));
     this.nearAncientTree = nearAncientTree;
+    this.glimmerCallProximity = Math.max(0, Math.min(1, glimmerCallProximity));
+    this.glimmerStereoPan = Math.max(-0.85, Math.min(0.85, glimmerStereoPan));
   }
 
   private ensureDawnAmbienceNodes(): void {
@@ -156,16 +185,22 @@ export class AudioManager {
     }
   }
 
+  /** Smoothly hushes forest ambience (e.g., 0.14 during Lumi's emergence beat) then restores to 1.0. */
+  setAmbienceDuck(factor: number): void {
+    this.ambienceDuck = Math.max(0.05, Math.min(1.0, factor));
+    this.updateAmbienceGain();
+  }
+
   private updateAmbienceGain(): void {
     if (!this.ctx || !this.ambienceGain) return;
-    const baseWind = this.dawnMode ? 0.18 + this.woodlandDepth * 0.06 : 0.1;
+    const baseWind = (this.dawnMode ? 0.18 + this.woodlandDepth * 0.06 : 0.1) * this.ambienceDuck;
     const target = this.ambienceRequested && !this.muted ? baseWind : 0.0001;
     this.ambienceGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.28);
 
     if (this.brookGain) {
       const brookTarget =
         this.ambienceRequested && !this.muted && this.dawnMode
-          ? Math.max(0.0001, this.brookProximity * 0.22)
+          ? Math.max(0.0001, this.brookProximity * 0.22 * this.ambienceDuck)
           : 0.0001;
       this.brookGain.gain.setTargetAtTime(brookTarget, this.ctx.currentTime, 0.22);
     }
@@ -188,19 +223,112 @@ export class AudioManager {
     this.updateAmbienceGain();
 
     if (this.dawnMode) {
-      this.birdChirpTimer -= dt;
-      if (this.birdChirpTimer <= 0) {
-        this.birdChirpTimer = 5.2 + Math.random() * 5.2;
-        this.playNaturalBirdsong();
+      if (this.underwaterMix < 0.25) {
+        this.birdChirpTimer -= dt;
+        if (this.birdChirpTimer <= 0) {
+          this.birdChirpTimer = 5.2 + Math.random() * 5.2;
+          this.playNaturalBirdsong();
+        }
+        if (this.nearAncientTree) {
+          this.owlHootTimer -= dt;
+          if (this.owlHootTimer <= 0) {
+            this.owlHootTimer = 11.0 + Math.random() * 7.0;
+            this.playDistantOwlHoot();
+          }
+        }
       }
-      if (this.nearAncientTree) {
-        this.owlHootTimer -= dt;
-        if (this.owlHootTimer <= 0) {
-          this.owlHootTimer = 11.0 + Math.random() * 7.0;
-          this.playDistantOwlHoot();
+
+      // Soft atmospheric musical phrases: warm Willowbrook dawn -> mysterious woodland curiosity
+      this.musicPhraseTimer -= dt;
+      if (this.musicPhraseTimer <= 0) {
+        this.musicPhraseTimer = 6.2 + Math.random() * 3.4;
+        this.playAmbientDawnPhrase();
+      }
+
+      // Spatial distant magical chime guiding Kiro gently toward the woodland edge once lantern is restored
+      if (this.glimmerCallProximity > 0.02) {
+        this.woodlandCallTimer -= dt;
+        if (this.woodlandCallTimer <= 0) {
+          this.woodlandCallTimer = Math.max(3.6, 6.8 - this.glimmerCallProximity * 2.4);
+          this.playWoodlandCallMotif(this.glimmerCallProximity, this.glimmerStereoPan);
         }
       }
     }
+  }
+
+  private playAmbientDawnPhrase(): void {
+    const mystery = Math.max(this.woodlandDepth, this.glimmerCallProximity * 0.85);
+    // Warm village pentatonic phrases vs. dreamy mysterious woodland Lydian notes
+    const villagePhrases: number[][] = [
+      [349.23, 440.0, 523.25], // F4 - A4 - C5
+      [392.0, 523.25, 587.33], // G4 - C5 - D5
+      [329.63, 392.0, 523.25], // E4 - G4 - C5
+    ];
+    const mysteryPhrases: number[][] = [
+      [392.0, 493.88, 739.99], // G4 - B4 - F#5
+      [440.0, 659.25, 783.99], // A4 - E5 - G5
+      [329.63, 493.88, 659.25], // E4 - B4 - E5
+    ];
+    const bank = mystery > 0.42 ? mysteryPhrases : villagePhrases;
+    const notes = bank[this.musicPhraseIndex % bank.length];
+    this.musicPhraseIndex += 1;
+
+    notes.forEach((freq, i) => {
+      this.playTone(freq, freq * 1.003, 1.45, 0.026, "sine", i * 0.48);
+      if (i === 0) {
+        this.playTone(freq * 0.5, freq * 0.5, 1.85, 0.018, "triangle", 0);
+      }
+    });
+  }
+
+  /** Crisp gleaming brass pickup chime when finding the fallen lantern reflector cap. */
+  playReflectorPickup(): void {
+    this.playTone(698.46, 702.0, 0.26, 0.075, "triangle", 0);
+    this.playTone(1046.5, 1052.0, 0.38, 0.065, "sine", 0.07);
+  }
+
+  /** Warm, hopeful emotional chord when Kiro restores the extinguished square village lantern. */
+  playVillageLanternRestored(): void {
+    const notes = [293.66, 369.99, 440.0, 554.37, 659.25, 880.0]; // Warm Dmaj9 bloom
+    notes.forEach((freq, i) => {
+      this.playTone(freq, freq * 1.003, 1.35, 0.072, "sine", i * 0.11);
+      if (i < 3) {
+        this.playTone(freq * 0.5, freq * 0.5, 1.5, 0.036, "triangle", i * 0.11);
+      }
+    });
+  }
+
+  /** Subtle spatial magical chime echoing from the northern woodland glimmer. */
+  playWoodlandCallMotif(proximity01 = 0.5, stereoPan = 0): void {
+    const audio = this.ready();
+    if (!audio) return;
+    const amp = 0.024 + Math.max(0, Math.min(1, proximity01)) * 0.052;
+    const notes = [880.0, 1174.66, 987.77];
+    const now = audio.ctx.currentTime;
+
+    let dest: AudioNode = audio.out;
+    if (typeof audio.ctx.createStereoPanner === "function") {
+      const panner = audio.ctx.createStereoPanner();
+      panner.pan.setValueAtTime(Math.max(-0.85, Math.min(0.85, stereoPan)), now);
+      panner.connect(audio.out);
+      dest = panner;
+    }
+
+    notes.forEach((freq, i) => {
+      const t0 = now + i * 0.2;
+      const osc = audio.ctx.createOscillator();
+      const gain = audio.ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, t0);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.006, t0 + 0.72);
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.linearRampToValueAtTime(amp, t0 + 0.035);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.78);
+      osc.connect(gain);
+      gain.connect(dest);
+      osc.start(t0);
+      osc.stop(t0 + 0.82);
+    });
   }
 
   private playNaturalBirdsong(): void {
@@ -275,12 +403,68 @@ export class AudioManager {
     osc.stop(now + duration + 0.02);
   }
 
+  private ensureSplashNoiseBuffer(ctx: AudioContext): AudioBuffer {
+    if (this.splashNoiseBuffer) return this.splashNoiseBuffer;
+    const len = Math.floor(ctx.sampleRate * 0.55);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    let lp = 0;
+    for (let i = 0; i < len; i++) {
+      const white = Math.random() * 2 - 1;
+      lp = lp * 0.65 + white * 0.35;
+      data[i] = white * 0.55 + lp * 0.45;
+    }
+    this.splashNoiseBuffer = buf;
+    return buf;
+  }
+
+  playWaterSplash(intensity = 0.7): void {
+    const audio = this.ready();
+    if (!audio) return;
+    const now = audio.ctx.currentTime;
+    const strength = Math.max(0.2, Math.min(1.25, intensity));
+    const dur = 0.22 + strength * 0.16;
+
+    // Bandpass-swept water splash burst
+    const src = audio.ctx.createBufferSource();
+    src.buffer = this.ensureSplashNoiseBuffer(audio.ctx);
+
+    const filter = audio.ctx.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.setValueAtTime(1450 + strength * 550, now);
+    filter.frequency.exponentialRampToValueAtTime(420, now + dur);
+    filter.Q.value = 1.25;
+
+    const gain = audio.ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.14 * strength, now + 0.018);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(audio.out);
+    src.start(now);
+    src.stop(now + dur + 0.02);
+
+    // Subtle crisp water droplet plips
+    const jitter = 0.9 + Math.random() * 0.22;
+    this.playTone(540 * jitter, 820 * jitter, 0.065, 0.032 * strength, "sine", 0.02);
+    this.playTone(760 * jitter, 1140 * jitter, 0.055, 0.024 * strength, "sine", 0.07);
+  }
+
   playJump(): void {
     this.playTone(240, 480, 0.14, 0.12, "sine");
     this.playTone(360, 620, 0.1, 0.05, "triangle", 0.02);
+    if (this.surface === "water") {
+      this.playWaterSplash(0.55);
+    }
   }
 
   playLand(intensity = 0.5): void {
+    if (this.surface === "water") {
+      this.playWaterSplash(0.65 + intensity * 0.5);
+      return;
+    }
     const peak = Math.min(0.18, 0.07 + intensity * 0.1);
     const freq = this.surface === "stone" ? 165 : this.surface === "grass" ? 110 : 128;
     this.playTone(freq, 52, 0.1, peak, "sine");
@@ -295,7 +479,28 @@ export class AudioManager {
     this.lastStepTime = now;
     const jitter = 0.92 + Math.random() * 0.16;
 
-    if (this.surface === "stone") {
+    if (this.surface === "water") {
+      // Rhythmic wading water slosh + gentle droplet
+      const tNow = audio.ctx.currentTime;
+      const dur = running ? 0.15 : 0.18;
+      const src = audio.ctx.createBufferSource();
+      src.buffer = this.ensureSplashNoiseBuffer(audio.ctx);
+      const filter = audio.ctx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.setValueAtTime((running ? 1180 : 880) * jitter, tNow);
+      filter.frequency.exponentialRampToValueAtTime(360, tNow + dur);
+      filter.Q.value = 1.6;
+      const gain = audio.ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, tNow);
+      gain.gain.linearRampToValueAtTime(running ? 0.095 : 0.062, tNow + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, tNow + dur);
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(audio.out);
+      src.start(tNow);
+      src.stop(tNow + dur + 0.02);
+      this.playTone((running ? 480 : 390) * jitter, 690 * jitter, 0.05, running ? 0.026 : 0.018, "sine", 0.015);
+    } else if (this.surface === "stone") {
       this.playTone((running ? 235 : 195) * jitter, 98, 0.045, running ? 0.052 : 0.036, "triangle");
     } else if (this.surface === "grass" || this.surface === "woodland") {
       this.playTone((running ? 132 : 108) * jitter, 62, 0.065, running ? 0.038 : 0.025, "sine");
@@ -396,6 +601,111 @@ export class AudioManager {
     this.playTone(520, 640, 0.055, 0.08, "sine");
   }
 
+  playMushroomCollect(): void {
+    const notes = [659.25, 880.0, 1174.66];
+    notes.forEach((f, i) => {
+      this.playTone(f, f * 1.015, 0.28, 0.085, "sine", i * 0.07);
+    });
+  }
+
+  playMoonbreathActivate(): void {
+    const chord = [329.63, 440.0, 587.33, 739.99, 987.77, 1318.51];
+    chord.forEach((f, i) => {
+      this.playTone(f, f * 1.008, 0.95, 0.08, "sine", i * 0.095);
+      if (i < 3) this.playTone(f * 0.5, f * 0.5, 1.1, 0.04, "triangle", i * 0.095);
+    });
+  }
+
+  playFragmentCollected(): void {
+    const chord = [440.0, 554.37, 659.25, 880.0, 1108.73, 1318.51];
+    chord.forEach((f, i) => {
+      this.playTone(f, f * 1.004, 0.72, 0.1, "sine", i * 0.08);
+      if (i < 3) this.playTone(f * 0.5, f * 0.5, 0.8, 0.045, "triangle", i * 0.08);
+    });
+  }
+
+  playShrineRingTurn(aligned: boolean): void {
+    // Grounded carved-stone rotation rumble + optional crystalline chime when ring aligns
+    this.playTone(135, 92, 0.24, 0.11, "triangle", 0);
+    if (aligned) {
+      this.playTone(587.33, 592.0, 0.42, 0.095, "sine", 0.14);
+      this.playTone(880.0, 886.0, 0.52, 0.085, "sine", 0.22);
+    } else {
+      this.playTone(260, 290, 0.16, 0.055, "sine", 0.12);
+    }
+  }
+
+  playShrineSolved(): void {
+    const notes = [293.66, 440.0, 554.37, 659.25, 880.0, 1174.66];
+    notes.forEach((f, i) => {
+      this.playTone(f, f * 1.005, 1.1, 0.095, "sine", i * 0.1);
+      if (i < 2) this.playTone(f * 0.5, f * 0.5, 1.25, 0.05, "triangle", i * 0.1);
+    });
+  }
+
+  playGroveClear(): void {
+    this.playTone(165, 112, 0.28, 0.09, "triangle", 0);
+    this.playTone(493.88, 659.25, 0.45, 0.075, "sine", 0.14);
+    this.playTone(739.99, 987.77, 0.55, 0.07, "sine", 0.24);
+  }
+
+  playFragmentPlaced(count: number): void {
+    const bases = [440, 523.25, 659.25];
+    const base = bases[Math.max(0, Math.min(2, count - 1))];
+    this.playTone(base, base * 1.005, 0.55, 0.1, "sine", 0);
+    this.playTone(base * 1.5, base * 1.506, 0.72, 0.095, "sine", 0.1);
+    this.playTone(base * 2.0, base * 2.008, 0.85, 0.08, "triangle", 0.2);
+  }
+
+  /** Ascending turquoise harmonic pulse when restoring one of the 3 Sanctuary conduits (1/3, 2/3, 3/3). */
+  playConduitActivated(count: number): void {
+    const roots = [329.63, 392.0, 493.88]; // E4, G4, B4
+    const root = roots[Math.max(0, Math.min(2, count - 1))];
+    this.playTone(root, root * 1.005, 0.85, 0.095, "sine", 0);
+    this.playTone(root * 1.5, root * 1.508, 0.95, 0.08, "triangle", 0.12);
+    this.playTone(root * 2.0, root * 2.01, 1.15, 0.075, "sine", 0.26);
+  }
+
+  /** Resonant golden-turquoise cathedral chord when all 3 conduits awaken the Hidden Sanctuary! */
+  playSanctuaryAwakening(): void {
+    const notes = [
+      { f: 261.63, t: 0.0, d: 2.2 }, // C4
+      { f: 392.0, t: 0.18, d: 2.1 }, // G4
+      { f: 493.88, t: 0.42, d: 2.0 }, // B4
+      { f: 587.33, t: 0.72, d: 1.9 }, // D5
+      { f: 783.99, t: 1.05, d: 2.1 }, // G5
+      { f: 1046.5, t: 1.45, d: 2.3 }, // C6
+    ];
+    for (const n of notes) {
+      this.playTone(n.f, n.f * 1.004, n.d, 0.072, "sine", n.t);
+      this.playTone(n.f * 0.5, n.f * 0.5, n.d * 1.05, 0.032, "triangle", n.t);
+    }
+  }
+
+  /** Low resonant stone-slide + shimmer when the Sanctuary's natural stone doorway opens! */
+  playStoneDoorOpen(): void {
+    this.playTone(110, 74, 0.95, 0.09, "triangle", 0);
+    this.playTone(164.8, 138.6, 0.8, 0.055, "sine", 0.12);
+    this.playTone(587.33, 659.25, 0.72, 0.06, "sine", 0.38);
+  }
+
+  /** Tender emotional rising musical theme when Lumi is finally freed from the broken lantern. */
+  playLumiFreedTheme(): void {
+    const phrase = [
+      { f: 392.0, t: 0.0, d: 1.4 }, // G4
+      { f: 493.88, t: 0.35, d: 1.3 }, // B4
+      { f: 587.33, t: 0.7, d: 1.3 }, // D5
+      { f: 739.99, t: 1.08, d: 1.45 }, // F#5
+      { f: 783.99, t: 1.52, d: 1.8 }, // G5
+      { f: 987.77, t: 1.96, d: 2.0 }, // B5
+      { f: 1174.66, t: 2.42, d: 2.2 }, // D6
+    ];
+    for (const n of phrase) {
+      this.playTone(n.f, n.f * 1.003, n.d, 0.078, "sine", n.t);
+      this.playTone(n.f * 0.5, n.f * 0.5, n.d * 1.08, 0.036, "triangle", n.t);
+    }
+  }
+
   dispose(): void {
     try {
       this.breezeSource?.stop();
@@ -413,6 +723,7 @@ export class AudioManager {
       void this.ctx.close().catch(() => undefined);
       this.ctx = null;
       this.masterGain = null;
+      this.underwaterFilter = null;
     }
   }
 }

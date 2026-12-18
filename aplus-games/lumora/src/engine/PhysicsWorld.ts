@@ -22,6 +22,7 @@ export class PhysicsWorld {
   private playerBody: RAPIER.RigidBody | null = null;
   private playerCollider: RAPIER.Collider | null = null;
   private staticBodies: RAPIER.RigidBody[] = [];
+  private bodyDebugMeshes = new Map<RAPIER.RigidBody, THREE.Mesh>();
   private debugGroup: THREE.Group | null = null;
   private accumulator = 0;
   private lastSteps = 0;
@@ -167,6 +168,19 @@ export class PhysicsWorld {
     );
     this.world.createCollider(RAPIER.ColliderDesc.capsule(halfHeight, radius), body);
     this.staticBodies.push(body);
+    if (this.debugGroup) {
+      const geo = new THREE.CapsuleGeometry(radius, halfHeight * 2, 4, 8);
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0x38d8ff,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.55,
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(position[0], position[1], position[2]);
+      this.debugGroup.add(mesh);
+      this.bodyDebugMeshes.set(body, mesh);
+    }
   }
 
   addStaticBox(
@@ -186,6 +200,20 @@ export class PhysicsWorld {
       body,
     );
     this.staticBodies.push(body);
+    if (this.debugGroup) {
+      const geo = new THREE.BoxGeometry(halfExtents[0] * 2, halfExtents[1] * 2, halfExtents[2] * 2);
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0xff8833,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.72,
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(position[0], position[1], position[2]);
+      mesh.rotation.y = rotationY;
+      this.debugGroup.add(mesh);
+      this.bodyDebugMeshes.set(body, mesh);
+    }
     return body;
   }
 
@@ -194,6 +222,13 @@ export class PhysicsWorld {
     const idx = this.staticBodies.indexOf(body);
     if (idx !== -1) {
       this.staticBodies.splice(idx, 1);
+    }
+    const debugMesh = this.bodyDebugMeshes.get(body);
+    if (debugMesh) {
+      this.debugGroup?.remove(debugMesh);
+      debugMesh.geometry.dispose();
+      (debugMesh.material as THREE.Material).dispose();
+      this.bodyDebugMeshes.delete(body);
     }
     this.world.removeRigidBody(body);
   }
@@ -255,27 +290,70 @@ export class PhysicsWorld {
     return out;
   }
 
-  /** Casts a ray from camera target toward desired camera position to avoid clipping terrain. */
+  /**
+   * Casts a padded 5-ray probe from camera target toward desired camera position so the camera
+   * smoothly pulls forward before its near-plane corners can clip into curved cave walls or ceilings.
+   */
   castCameraRay(
     origin: THREE.Vector3,
     directionNormalized: THREE.Vector3,
     maxDistance: number,
+    wallMargin = 0.42,
   ): number {
     if (!this.world) return maxDistance;
-    const ray = new RAPIER.Ray(
-      { x: origin.x, y: origin.y, z: origin.z },
-      { x: directionNormalized.x, y: directionNormalized.y, z: directionNormalized.z },
-    );
-    const hit = this.world.castRay(
-      ray,
-      maxDistance,
-      true,
-      RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,
-      undefined,
-      this.playerCollider ?? undefined,
-    );
-    if (!hit) return maxDistance;
-    return Math.max(1.35, hit.timeOfImpact - 0.35);
+
+    // Build orthonormal lateral & vertical offsets around the camera ray
+    const dx = directionNormalized.x;
+    const dy = directionNormalized.y;
+    const dz = directionNormalized.z;
+    let rx = -dz;
+    let rz = dx;
+    const rLen = Math.hypot(rx, rz);
+    if (rLen > 0.001) {
+      rx /= rLen;
+      rz /= rLen;
+    } else {
+      rx = 1;
+      rz = 0;
+    }
+    const ux = -dy * rz;
+    const uy = rx * dz - rz * dx;
+    const uz = dy * rx;
+    const uLen = Math.hypot(ux, uy, uz) || 1;
+    const nux = ux / uLen;
+    const nuy = uy / uLen;
+    const nuz = uz / uLen;
+
+    const pad = 0.22;
+    const offsets: [number, number, number][] = [
+      [0, 0, 0],
+      [rx * pad, 0, rz * pad],
+      [-rx * pad, 0, -rz * pad],
+      [nux * pad, nuy * pad, nuz * pad],
+      [-nux * pad, -nuy * pad, -nuz * pad],
+    ];
+
+    let minDist = maxDistance;
+    for (let i = 0; i < offsets.length; i++) {
+      const [ox, oy, oz] = offsets[i];
+      const ray = new RAPIER.Ray(
+        { x: origin.x + ox, y: origin.y + oy, z: origin.z + oz },
+        { x: dx, y: dy, z: dz },
+      );
+      const hit = this.world.castRay(
+        ray,
+        minDist,
+        true,
+        RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,
+        undefined,
+        this.playerCollider ?? undefined,
+      );
+      if (hit) {
+        const safe = Math.max(1.15, hit.timeOfImpact - wallMargin);
+        if (safe < minDist) minDist = safe;
+      }
+    }
+    return minDist;
   }
 
   step(dt: number, onFixedStep: (fixedDt: number) => void): number {
@@ -339,6 +417,7 @@ export class PhysicsWorld {
   }
 
   private clearDebugMeshes(): void {
+    this.bodyDebugMeshes.clear();
     if (!this.debugGroup) return;
     for (const child of [...this.debugGroup.children]) {
       if ((child as THREE.Mesh).isMesh) {

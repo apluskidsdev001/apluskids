@@ -23,14 +23,19 @@ export class AncientLanternSite {
   private readonly assets: AssetManager;
   private readonly lanternPivot = new THREE.Group();
   private readonly fragmentGroup = new THREE.Group();
+  private readonly installedFragments: THREE.Object3D[] = [];
+  private readonly trappedSpiritOrb: THREE.Sprite;
+  private readonly trappedSpiritMat: THREE.SpriteMaterial;
   private readonly coreGlowSprite: THREE.Sprite;
   private readonly coreGlowMat: THREE.SpriteMaterial;
   private readonly pulseRing: THREE.Mesh;
   private readonly pulseRingMat: THREE.MeshBasicMaterial;
+  private readonly finaleGoldenRing: THREE.Mesh;
+  private readonly finaleGoldenRingMat: THREE.MeshBasicMaterial;
   private readonly motesPoints: THREE.Points;
   private readonly motesMat: THREE.PointsMaterial;
   private readonly motesBase: Float32Array;
-  private readonly lanternLight: THREE.PointLight;
+  private desiredLightIntensity = 0;
 
   private lanternLod0: THREE.Object3D | null = null;
   private lanternLod1: THREE.Object3D | null = null;
@@ -40,8 +45,10 @@ export class AncientLanternSite {
 
   private pulseActive = false;
   private pulseTriggered = false;
+  private fragmentsPlacedCount = 0;
   private lumiAwakened = false;
   private pulseWaveTime = -1;
+  private finaleBurstTime = -1;
   private elapsed = 0;
   private reducedMotion = false;
   private lowQuality = false;
@@ -98,6 +105,25 @@ export class AncientLanternSite {
     this.group.add(this.coreGlowSprite);
     this.ownedMaterials.push(this.coreGlowMat);
 
+    // Tiny trapped blue spirit spark fluttering softly inside the broken ancient lantern until freed!
+    this.trappedSpiritMat = new THREE.SpriteMaterial({
+      map: glowTex,
+      color: "#a8fbff",
+      transparent: true,
+      opacity: 0.92,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    this.trappedSpiritOrb = new THREE.Sprite(this.trappedSpiritMat);
+    this.trappedSpiritOrb.position.set(
+      this.lanternWorldPos.x,
+      this.lanternWorldPos.y + 0.52,
+      this.lanternWorldPos.z,
+    );
+    this.trappedSpiritOrb.scale.set(0.42, 0.42, 1);
+    this.group.add(this.trappedSpiritOrb);
+    this.ownedMaterials.push(this.trappedSpiritMat);
+
     // 4. Dramatic expanding magical pulse ring when Kiro touches the crystal
     const ringGeo = new THREE.RingGeometry(0.42, 0.72, 36);
     ringGeo.rotateX(-Math.PI / 2);
@@ -117,8 +143,28 @@ export class AncientLanternSite {
     );
     this.pulseRing.visible = false;
     this.group.add(this.pulseRing);
-    this.ownedGeometries.push(ringGeo);
-    this.ownedMaterials.push(this.pulseRingMat);
+
+    // 4b. Golden-turquoise finale bloom ring when Lumi emerges!
+    const goldRingGeo = new THREE.RingGeometry(0.45, 1.05, 40);
+    goldRingGeo.rotateX(-Math.PI / 2);
+    this.finaleGoldenRingMat = new THREE.MeshBasicMaterial({
+      color: "#ffd878",
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+    });
+    this.finaleGoldenRing = new THREE.Mesh(goldRingGeo, this.finaleGoldenRingMat);
+    this.finaleGoldenRing.position.set(
+      this.lanternWorldPos.x,
+      this.lanternWorldPos.y + 0.16,
+      this.lanternWorldPos.z,
+    );
+    this.finaleGoldenRing.visible = false;
+    this.group.add(this.finaleGoldenRing);
+    this.ownedGeometries.push(ringGeo, goldRingGeo);
+    this.ownedMaterials.push(this.pulseRingMat, this.finaleGoldenRingMat);
 
     // 5. Rising magical turquoise motes around the lantern
     const mPos = new Float32Array(PULSE_MOTE_COUNT * 3);
@@ -151,16 +197,7 @@ export class AncientLanternSite {
     this.ownedGeometries.push(motesGeo);
     this.ownedMaterials.push(this.motesMat);
 
-    // 6. Soft turquoise fill light on Medium/High/Ultra (0 on Low)
-    this.lanternLight = new THREE.PointLight("#5deeff", 0, 8.5, 1.8);
-    this.lanternLight.position.set(
-      this.lanternWorldPos.x,
-      this.lanternWorldPos.y + 0.85,
-      this.lanternWorldPos.z + 0.25,
-    );
-    this.group.add(this.lanternLight);
-
-    // Stream canonical lantern GLBs + decorative debris in background immediately
+    // Mount preloaded lantern GLBs immediately (or stream asynchronously if not yet cached)
     this.ensureAssetsLoaded();
   }
 
@@ -300,9 +337,71 @@ export class AncientLanternSite {
     physics.addStaticCapsule([4.5, getWillowbrookHeight(4.5, -83.4) + 0.65, -83.4], 1.15, 0.6);
   }
 
+  private mountLanternModels(
+    lod0Scene: THREE.Group,
+    lod1Scene: THREE.Group,
+    f1Scene: THREE.Group,
+    f2Scene: THREE.Group,
+    f3Scene: THREE.Group,
+  ): void {
+    if (this.disposed || this.lanternLod0) return;
+
+    const m0 = lod0Scene.clone(true);
+    m0.scale.setScalar(1.18);
+    this.lanternPivot.add(m0);
+    this.lanternLod0 = m0;
+
+    const m1 = lod1Scene.clone(true);
+    m1.scale.setScalar(1.18);
+    m1.visible = false;
+    this.lanternPivot.add(m1);
+    this.lanternLod1 = m1;
+
+    // 3 recovered Light Fragments visibly mount into the broken lantern housing one by one!
+    const fragSlots: [THREE.Group, number, number, number, number][] = [
+      [f1Scene, -0.22, 0.44, 0.14, 0.35],
+      [f2Scene, 0.22, 0.46, 0.14, -0.45],
+      [f3Scene, 0.0, 0.56, -0.18, 1.55],
+    ];
+    this.installedFragments.length = 0;
+    for (const [src, fx, fy, fz, rot] of fragSlots) {
+      const clone = src.clone(true);
+      clone.position.set(fx, fy, fz);
+      clone.rotation.set(0.18, rot, 0.12);
+      clone.scale.setScalar(1.08);
+      clone.traverse((o) => {
+        if ((o as THREE.Mesh).isMesh) {
+          const mat = (o as THREE.Mesh).material as THREE.MeshStandardMaterial;
+          if (mat && mat.isMeshStandardMaterial) {
+            const cm = mat.clone();
+            cm.emissive.set("#6af4ff");
+            cm.emissiveIntensity = 1.65;
+            (o as THREE.Mesh).material = cm;
+            this.ownedMaterials.push(cm);
+          }
+        }
+      });
+      clone.visible = false;
+      this.fragmentGroup.add(clone);
+      this.installedFragments.push(clone);
+    }
+
+    this.syncLanternVisibility();
+  }
+
   private ensureAssetsLoaded(): void {
     if (this.assetsRequested) return;
     this.assetsRequested = true;
+
+    const c0 = this.assets.getQuestAsset("Ancient_Magical_Lantern");
+    const c1 = this.assets.getQuestAsset("Ancient_Magical_Lantern_LOD1");
+    const cf1 = this.assets.getQuestAsset("Lantern_Fragment_01");
+    const cf2 = this.assets.getQuestAsset("Lantern_Fragment_02");
+    const cf3 = this.assets.getQuestAsset("Lantern_Fragment_03");
+    if (c0 && c1 && cf1 && cf2 && cf3) {
+      this.mountLanternModels(c0.scene, c1.scene, cf1.scene, cf2.scene, cf3.scene);
+      return;
+    }
 
     void Promise.all([
       this.assets.ensureQuestAsset("Ancient_Magical_Lantern"),
@@ -312,34 +411,7 @@ export class AncientLanternSite {
       this.assets.ensureQuestAsset("Lantern_Fragment_03"),
     ])
       .then(([lod0, lod1, f1, f2, f3]) => {
-        if (this.disposed) return;
-
-        const m0 = lod0.scene.clone(true);
-        m0.scale.setScalar(1.18);
-        this.lanternPivot.add(m0);
-        this.lanternLod0 = m0;
-
-        const m1 = lod1.scene.clone(true);
-        m1.scale.setScalar(1.18);
-        m1.visible = false;
-        this.lanternPivot.add(m1);
-        this.lanternLod1 = m1;
-
-        // 3 non-collectible visual crystal debris shards resting around the mossy cradle
-        const fragOffsets: [THREE.Group, number, number, number, number][] = [
-          [f1.scene, -0.68, 0.06, 0.42, 0.5],
-          [f2.scene, 0.64, 0.05, 0.36, 2.1],
-          [f3.scene, 0.14, 0.04, 0.72, 4.0],
-        ];
-        for (const [src, fx, fy, fz, rot] of fragOffsets) {
-          const clone = src.clone(true);
-          clone.position.set(fx, fy, fz);
-          clone.rotation.set(0.25, rot, 0.18);
-          clone.scale.setScalar(1.1);
-          this.fragmentGroup.add(clone);
-        }
-
-        this.syncLanternVisibility();
+        this.mountLanternModels(lod0.scene, lod1.scene, f1.scene, f2.scene, f3.scene);
       })
       .catch(() => {
         // Non-fatal; glow aura remains visible
@@ -364,17 +436,37 @@ export class AncientLanternSite {
     return tex;
   }
 
-  syncStoryState(pulseTriggered: boolean, lumiAwakened: boolean): void {
+  syncStoryState(
+    pulseTriggered: boolean,
+    lumiAwakened: boolean,
+    _lumiRescueRequested = false,
+    fragmentsPlacedCount = 0,
+  ): void {
     this.pulseTriggered = pulseTriggered;
+    this.fragmentsPlacedCount = fragmentsPlacedCount;
     this.lumiAwakened = lumiAwakened;
     this.syncLanternVisibility();
   }
 
   private syncLanternVisibility(): void {
-    // Once Kiro & Lumi leave for Willowbrook, the lantern rests on Elder Rowan's table;
-    // a soft warm memory echo remains in the mossy roots!
-    this.lanternPivot.visible = !this.lumiAwakened;
-    this.coreGlowMat.opacity = this.lumiAwakened ? 0.24 : this.pulseTriggered ? 0.92 : 0.56;
+    // Physical damaged lantern frame remains damaged for Mara in Mission 02 (carried to Rowan's table once freed);
+    // recovered crystal pieces illuminate inside it as Kiro installs them 1 -> 2 -> 3!
+    const stillAtTree = !this.lumiAwakened;
+    const showResidue = stillAtTree || this.finaleBurstTime >= 0;
+    this.lanternPivot.visible = stillAtTree;
+    this.trappedSpiritOrb.visible = stillAtTree;
+    this.coreGlowSprite.visible = showResidue;
+    this.motesPoints.visible = !this.lowQuality && showResidue;
+    for (let i = 0; i < this.installedFragments.length; i++) {
+      this.installedFragments[i].visible = stillAtTree && i < this.fragmentsPlacedCount;
+    }
+    this.coreGlowMat.opacity = this.lumiAwakened
+      ? 0.24
+      : this.fragmentsPlacedCount > 0
+        ? 0.62 + this.fragmentsPlacedCount * 0.12
+        : this.pulseTriggered
+          ? 0.72
+          : 0.48;
   }
 
   triggerPulse(): void {
@@ -385,19 +477,44 @@ export class AncientLanternSite {
     this.syncLanternVisibility();
   }
 
+  /** Dramatic turquoise + golden restoration burst illuminating nearby grass & flowers when Lumi emerges! */
+  triggerFinaleReleaseBurst(): void {
+    this.pulseActive = true;
+    this.pulseWaveTime = 0;
+    this.finaleBurstTime = 0;
+    this.pulseRing.visible = !this.reducedMotion;
+    this.finaleGoldenRing.visible = !this.reducedMotion;
+    this.motesMat.color.set("#ffe69a");
+    this.syncLanternVisibility();
+  }
+
   applyQuality(profile: QualityProfile): void {
     this.lowQuality = profile.tier === "low";
     this.reducedMotion = profile.reducedMotion;
-    this.motesPoints.visible = !this.lowQuality;
+    this.motesPoints.visible = !this.lowQuality && (!this.lumiAwakened || this.finaleBurstTime >= 0);
     this.updateLightIntensity();
   }
 
   private updateLightIntensity(): void {
     if (this.lowQuality) {
-      this.lanternLight.intensity = 0;
+      this.desiredLightIntensity = 0;
       return;
     }
-    this.lanternLight.intensity = this.lumiAwakened ? 0.45 : this.pulseTriggered ? 2.4 : 1.15;
+    if (this.finaleBurstTime >= 0 && this.finaleBurstTime < 3.0) {
+      this.desiredLightIntensity = 3.6;
+      return;
+    }
+    this.desiredLightIntensity = this.lumiAwakened
+      ? 0.45
+      : this.fragmentsPlacedCount > 0
+        ? 1.65 + this.fragmentsPlacedCount * 0.55
+        : this.pulseTriggered
+          ? 1.9
+          : 1.15;
+  }
+
+  getDesiredLightIntensity(): number {
+    return this.desiredLightIntensity;
   }
 
   getActiveParticleCount(): number {
@@ -409,14 +526,17 @@ export class AncientLanternSite {
     playerPos: THREE.Vector3,
     cameraPos: THREE.Vector3,
     clearingEntered: boolean,
-    lanternPulseTriggered: boolean,
+    lumiRescueRequested: boolean,
+    fragmentsFoundCount: number,
+    fragmentsPlacedCount: number,
     lumiAwakened: boolean,
     interactPressed: boolean,
     interactKeyLabel: string,
-    onInteractLantern: () => void,
-    onInteractAwakenLumi: () => void,
+    onInteractTrappedLumi: () => void,
+    onCheckInOrPlaceFragments: () => void,
   ): InteractionPrompt | null {
     this.elapsed += this.reducedMotion ? dt * 0.2 : dt;
+    this.fragmentsPlacedCount = fragmentsPlacedCount;
 
     // LOD0 <-> LOD1 swap on canonical lantern with hysteresis
     if (this.lanternLod0 && this.lanternLod1 && this.lanternPivot.visible) {
@@ -432,10 +552,25 @@ export class AncientLanternSite {
       }
     }
 
-    // Gentle breathing crystal glow
-    const baseScale = lumiAwakened ? 0.95 : lanternPulseTriggered ? 2.15 : 1.45;
+    // Gentle breathing crystal glow + anxious fluttering trapped Lumi spark inside the broken lantern!
+    const baseScale = lumiAwakened
+      ? 0.95
+      : 1.38 + fragmentsPlacedCount * 0.38 + (lumiRescueRequested ? 0.16 : 0);
     const pulseOsc = this.reducedMotion ? 0 : Math.sin(this.elapsed * 2.6) * 0.16;
     this.coreGlowSprite.scale.set(baseScale + pulseOsc, baseScale + pulseOsc, 1);
+
+    if (this.trappedSpiritOrb.visible) {
+      const flutterX = Math.sin(this.elapsed * 3.1) * 0.08;
+      const flutterY = Math.sin(this.elapsed * 4.4) * 0.07;
+      const flutterZ = Math.cos(this.elapsed * 2.7) * 0.07;
+      this.trappedSpiritOrb.position.set(
+        this.lanternWorldPos.x + flutterX,
+        this.lanternWorldPos.y + 0.54 + flutterY,
+        this.lanternWorldPos.z + flutterZ,
+      );
+      const orbS = 0.36 + fragmentsPlacedCount * 0.07 + Math.sin(this.elapsed * 5.2) * 0.05;
+      this.trappedSpiritOrb.scale.set(orbS, orbS, 1);
+    }
 
     // Expanding magical ring pulse animation
     if (this.pulseActive && this.pulseWaveTime >= 0) {
@@ -452,10 +587,26 @@ export class AncientLanternSite {
       }
     }
 
+    // Golden-turquoise finale light wave illuminating the clearing when Lumi is freed!
+    if (this.finaleBurstTime >= 0) {
+      this.finaleBurstTime += dt;
+      const ft = this.finaleBurstTime / 2.6;
+      if (ft >= 1) {
+        this.finaleBurstTime = -1;
+        this.finaleGoldenRing.visible = false;
+        this.motesMat.color.set("#8cf5ff");
+        this.syncLanternVisibility();
+      } else {
+        const s = 1 + ft * 18.0;
+        this.finaleGoldenRing.scale.set(s, 1, s);
+        this.finaleGoldenRingMat.opacity = (1 - ft) * 0.85;
+      }
+    }
+
     // Rising lantern motes
     if (this.motesPoints.visible) {
       const posAttr = this.motesPoints.geometry.getAttribute("position") as THREE.BufferAttribute;
-      const speed = lanternPulseTriggered && !lumiAwakened ? 0.78 : 0.35;
+      const speed = this.finaleBurstTime >= 0 ? 1.1 : lumiRescueRequested && !lumiAwakened ? 0.58 : 0.35;
       for (let i = 0; i < PULSE_MOTE_COUNT; i++) {
         const bx = this.motesBase[i * 3];
         const by = this.motesBase[i * 3 + 1];
@@ -482,21 +633,35 @@ export class AncientLanternSite {
     const dx = playerPos.x - this.lanternWorldPos.x;
     const dz = playerPos.z - this.lanternWorldPos.z;
     if (dx * dx + dz * dz <= this.interactRadius * this.interactRadius) {
-      if (!lanternPulseTriggered) {
-        if (interactPressed) onInteractLantern();
+      if (!lumiRescueRequested) {
+        if (interactPressed) onInteractTrappedLumi();
         return {
           label: "Examine Damaged Lantern",
           actionHint: interactKeyLabel,
           kind: "lantern",
         };
-      } else {
-        if (interactPressed) onInteractAwakenLumi();
+      }
+      const readyToPlace = fragmentsFoundCount > fragmentsPlacedCount;
+      if (interactPressed) onCheckInOrPlaceFragments();
+      if (readyToPlace && fragmentsPlacedCount === 2 && fragmentsFoundCount >= 3) {
         return {
-          label: "Speak with the Glowing Light",
+          label: "Place Final Light Fragment & Free Lumi",
           actionHint: interactKeyLabel,
           kind: "lumi",
         };
       }
+      if (readyToPlace) {
+        return {
+          label: `Place Light Fragment into Lantern (${fragmentsPlacedCount + 1}/3)`,
+          actionHint: interactKeyLabel,
+          kind: "lantern",
+        };
+      }
+      return {
+        label: `Speak with Trapped Lumi (${fragmentsFoundCount}/3 Fragments)`,
+        actionHint: interactKeyLabel,
+        kind: "lumi",
+      };
     }
 
     return null;

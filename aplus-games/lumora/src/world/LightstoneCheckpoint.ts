@@ -47,7 +47,7 @@ export class LightstoneCheckpoint {
   private readonly motesPoints: THREE.Points;
   private readonly motesMat: THREE.PointsMaterial;
   private readonly motesBase: Float32Array;
-  private readonly softLight: THREE.PointLight;
+  private desiredLightIntensity = 0;
 
   private readonly ownedGeometries: THREE.BufferGeometry[] = [];
   private readonly ownedMaterials: THREE.Material[] = [];
@@ -260,12 +260,7 @@ export class LightstoneCheckpoint {
     this.ownedGeometries.push(motesGeo);
     this.ownedMaterials.push(this.motesMat);
 
-    // 4. Optional restrained point light (OFF on Low/Medium to protect mobile fill budget)
-    this.softLight = new THREE.PointLight("#7be0dd", 0, 5.5, 2.0);
-    this.softLight.position.set(0, 1.45, 0);
-    this.group.add(this.softLight);
-
-    // 5. Simple static physics cylinder around the stone pedestal base
+    // 4. Simple static physics cylinder around the stone pedestal base
     physics.addStaticCapsule(
       [config.position[0], config.position[1] + 0.55, config.position[2]],
       0.56,
@@ -284,7 +279,7 @@ export class LightstoneCheckpoint {
       this.runeRingMat.opacity = 0.1;
       this.logoMaterial.opacity = 0.52;
       this.motesPoints.visible = false;
-      this.softLight.intensity = 0;
+      this.desiredLightIntensity = 0;
     } else {
       this.runeBandMat.emissiveIntensity = this.activated ? 1.05 : 0.45;
       this.runeRingMat.opacity = this.activated ? 0.56 : 0.3;
@@ -297,12 +292,16 @@ export class LightstoneCheckpoint {
     this.lowQuality = profile.tier === "low";
     this.reducedMotion = profile.reducedMotion;
     this.syncVisualState();
-    this.softLight.intensity =
+    this.desiredLightIntensity =
       !this.dormant && (profile.tier === "high" || profile.tier === "ultra")
         ? this.activated
           ? 0.95
           : 0.48
         : 0;
+  }
+
+  getDesiredLightIntensity(): number {
+    return this.dormant ? 0 : this.desiredLightIntensity;
   }
 
   triggerActivationFeedback(): void {

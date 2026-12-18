@@ -7,6 +7,12 @@ import type { ContentItem } from "@/components/admin/adminData";
 
 const heroHighlight = [
   {
+    label: "Play Zone",
+    icon: "/icons/taskBar/play.png",
+    alt: "Play Zone games icon",
+    target: "#play-zone",
+  },
+  {
     label: "Birthdays",
     icon: "/icons/shortcuts/cake.png",
     alt: "Birthday cake icon",
@@ -75,7 +81,7 @@ export default function KidsZoneHero({ content }: { content?: ContentItem }) {
               {content?.description || "A safe and happy place for kids to celebrate, compete, explore and create amazing memories"}
             </p>
 
-            <div className="mt-7 grid grid-cols-3 gap-2.5 sm:flex sm:flex-wrap sm:items-center sm:gap-3.5">
+            <div className="mt-7 grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:items-center sm:gap-3.5">
               {heroHighlight.map((highlight) => (
                 <a
                   key={highlight.label}

@@ -2,6 +2,7 @@ import type {
   KiroClipName,
   NpcAssetKey,
   QuestAssetKey,
+  SanctuaryAssetKey,
   WildlifeSpeciesKey,
   WillowbrookAssetKey,
 } from "../types/game";
@@ -187,6 +188,94 @@ export const QUEST_ASSETS: Record<QuestAssetKey, QuestAssetSpec> = {
     path: "assets/quests/Ancient_Map.glb",
     label: "Old Regional Map",
   },
+  Shrine_Puzzle_Mechanism: {
+    key: "Shrine_Puzzle_Mechanism",
+    path: "assets/quests/Shrine_Puzzle_Mechanism.glb",
+    label: "Forgotten Shrine Mechanism",
+  },
+};
+
+export interface SanctuaryAssetSpec {
+  key: SanctuaryAssetKey;
+  label: string;
+  path: string;
+  weight: number;
+}
+
+/** Blender 5.0 stylized assets for Deep Silent Pond, Submerged Tunnel & Hidden Sanctuary (streamed on demand). */
+export const SANCTUARY_ASSETS: Record<SanctuaryAssetKey, SanctuaryAssetSpec> = {
+  Sanctuary_Crystal_Cluster: {
+    key: "Sanctuary_Crystal_Cluster",
+    label: "Glowing Crystal Cluster",
+    path: "assets/sanctuary/Sanctuary_Crystal_Cluster.glb",
+    weight: 2,
+  },
+  Sanctuary_Giant_Mushroom: {
+    key: "Sanctuary_Giant_Mushroom",
+    label: "Giant Cavern Mushroom",
+    path: "assets/sanctuary/Sanctuary_Giant_Mushroom.glb",
+    weight: 2,
+  },
+  Sanctuary_Moonbreath_Mushroom: {
+    key: "Sanctuary_Moonbreath_Mushroom",
+    label: "Moonbreath Mushroom",
+    path: "assets/sanctuary/Sanctuary_Moonbreath_Mushroom.glb",
+    weight: 1,
+  },
+  Sanctuary_Glowing_Flower: {
+    key: "Sanctuary_Glowing_Flower",
+    label: "Luminous Cavern Flower",
+    path: "assets/sanctuary/Sanctuary_Glowing_Flower.glb",
+    weight: 1,
+  },
+  Sanctuary_Stalactite: {
+    key: "Sanctuary_Stalactite",
+    label: "Cavern Stalactite Spire",
+    path: "assets/sanctuary/Sanctuary_Stalactite.glb",
+    weight: 1,
+  },
+  Sanctuary_Cave_Rock: {
+    key: "Sanctuary_Cave_Rock",
+    label: "Mossy Cavern Rock",
+    path: "assets/sanctuary/Sanctuary_Cave_Rock.glb",
+    weight: 1,
+  },
+  Sanctuary_Stone_Bridge: {
+    key: "Sanctuary_Stone_Bridge",
+    label: "Ancient Sanctuary Bridge",
+    path: "assets/sanctuary/Sanctuary_Stone_Bridge.glb",
+    weight: 2,
+  },
+  Sanctuary_Stone_Bridge_COL: {
+    key: "Sanctuary_Stone_Bridge_COL",
+    label: "Ancient Sanctuary Bridge Collider",
+    path: "assets/sanctuary/Sanctuary_Stone_Bridge_COL.glb",
+    weight: 1,
+  },
+  Sanctuary_Ruin_Arch: {
+    key: "Sanctuary_Ruin_Arch",
+    label: "Ancient Sanctuary Ruin Arch",
+    path: "assets/sanctuary/Sanctuary_Ruin_Arch.glb",
+    weight: 1,
+  },
+  Sanctuary_Fish: {
+    key: "Sanctuary_Fish",
+    label: "Stylized Freshwater Fish",
+    path: "assets/sanctuary/Sanctuary_Fish.glb",
+    weight: 1,
+  },
+  Sanctuary_Activation_Stone: {
+    key: "Sanctuary_Activation_Stone",
+    label: "Ancient Moonbreath Stone",
+    path: "assets/sanctuary/Sanctuary_Activation_Stone.glb",
+    weight: 1,
+  },
+  Willowbrook_Cave_Entrance: {
+    key: "Willowbrook_Cave_Entrance",
+    label: "Underwater Cave Archway",
+    path: "assets/sanctuary/Willowbrook_Cave_Entrance_LOD0.glb",
+    weight: 2,
+  },
 };
 
 export interface NpcAssetSpec {
@@ -289,7 +378,6 @@ export const WILDLIFE_ASSETS: Record<WildlifeSpeciesKey, WildlifeAssetSpec> = {
 export const DEFERRED_FUTURE_MISSION_ASSETS = [
   { id: "willowbrook_bridge_repaired", planned: "Mission 03", source: "Willowbrook_Bridge_Repaired_LOD0.glb" },
   { id: "repair_materials", planned: "Mission 02–03", source: "Repair_{Wood_Bundle,Plank,Rope_Coil,Iron_Fittings,Lever}.glb" },
-  { id: "shrine_puzzle_mechanism", planned: "Future Region", source: "Shrine_Puzzle_Mechanism.glb" },
   { id: "willowbrook_cave_entrance", planned: "Future Region", source: "Willowbrook_Cave_Entrance_LOD0.glb" },
 ] as const;
 
@@ -321,5 +409,8 @@ export const KIRO_REGISTRY_SUMMARY: {
     "HangIdle",
     "CrouchIdle",
     "CrouchWalk",
+    "RunToDive",
+    "TreadingWater",
+    "Swimming",
   ],
 };

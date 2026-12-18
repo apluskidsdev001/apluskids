@@ -18,6 +18,9 @@ export function createCinematicPass(): ShaderPass {
       uColorGrade: { value: 0.0 },
       uVignette: { value: 0.0 },
       uMotionBlurVec: { value: new THREE.Vector2(0, 0) },
+      uUnderwaterFactor: { value: 0.0 },
+      uUnderwaterDepth: { value: 0.0 },
+      uTime: { value: 0.0 },
     },
     vertexShader: `
       varying vec2 vUv;
@@ -33,17 +36,29 @@ export function createCinematicPass(): ShaderPass {
       uniform float uColorGrade;
       uniform float uVignette;
       uniform vec2 uMotionBlurVec;
+      uniform float uUnderwaterFactor;
+      uniform float uUnderwaterDepth;
+      uniform float uTime;
       varying vec2 vUv;
 
       void main() {
-        vec4 center = texture2D(tDiffuse, vUv);
+        // Gentle subtle underwater screen refraction ONLY when the camera is submerged
+        vec2 sampleUv = vUv;
+        if (uUnderwaterFactor > 0.001) {
+          float waveX = sin(vUv.y * 16.0 + uTime * 2.1) * 0.0022;
+          float waveY = cos(vUv.x * 13.0 + uTime * 1.7) * 0.0018;
+          sampleUv = clamp(vUv + vec2(waveX, waveY) * uUnderwaterFactor, 0.001, 0.999);
+        }
+
+        vec4 center = texture2D(tDiffuse, sampleUv);
         vec3 accum = center.rgb;
         float totalW = 1.0;
 
         vec2 texel = 1.0 / max(uResolution, vec2(1.0));
 
-        // 1. Multi-tap golden-angle disc bokeh Depth-of-Field (focuses sharply on Kiro & central path)
-        if (uDofStrength > 0.001) {
+        // 1. Multi-tap golden-angle disc bokeh Depth-of-Field (skipped when fully submerged underwater to save 8 texture fetches/px & keep crystals crisp!)
+        float effectiveDof = uDofStrength * (1.0 - clamp(uUnderwaterFactor, 0.0, 1.0));
+        if (effectiveDof > 0.001) {
           float centerDist = length((vUv - vec2(0.5, 0.44)) * vec2(0.95, 1.42));
           float upperHorizon = smoothstep(0.56, 0.92, vUv.y);
           float lowerEdge = smoothstep(0.16, 0.0, vUv.y) * 0.45;
@@ -52,7 +67,7 @@ export function createCinematicPass(): ShaderPass {
             0.0,
             1.0
           );
-          float radius = blurMask * uDofStrength * 4.4;
+          float radius = blurMask * effectiveDof * 4.4;
 
           if (radius > 0.08) {
             // 8-tap disc bokeh pattern
@@ -108,7 +123,29 @@ export function createCinematicPass(): ShaderPass {
           col = max(graded, 0.0);
         }
 
-        // 4. Organic subtle camera lens vignette (never darkens HUD readability)
+        // 4. Cinematic deep teal & midnight-blue underwater grading (strictly camera-driven!)
+        if (uUnderwaterFactor > 0.001) {
+          float uw = clamp(uUnderwaterFactor, 0.0, 1.0);
+          float depthAtten = clamp(uUnderwaterDepth * 0.14, 0.0, 0.45);
+          // Natural water absorption: gently absorbs warm red channel with depth while keeping cyan/teal readable
+          vec3 absorbed = col * vec3(
+            mix(1.0, 0.56 - depthAtten * 0.25, uw),
+            mix(1.0, 0.88 - depthAtten * 0.12, uw),
+            mix(1.0, 1.02, uw)
+          );
+          vec3 deepTint = vec3(0.024, 0.115, 0.165);
+          // Subtle downward sun/moon scattering sheen near upper screen edge
+          float topSheen = smoothstep(0.45, 1.0, vUv.y) * (0.09 - depthAtten * 0.08);
+          vec3 uwCol = mix(absorbed, deepTint, uw * (0.14 + depthAtten * 0.28));
+          uwCol += vec3(0.06, 0.22, 0.26) * max(0.0, topSheen) * uw;
+          // Moody underwater edge depth vignette
+          vec2 up = vUv - 0.5;
+          float edgeMask = smoothstep(0.18, 0.72, dot(up, up));
+          uwCol *= 1.0 - edgeMask * (0.34 + depthAtten * 0.2) * uw;
+          col = uwCol;
+        }
+
+        // 5. Organic subtle camera lens vignette (never darkens HUD readability)
         if (uVignette > 0.001) {
           vec2 p = vUv - 0.5;
           float r2 = dot(p, p);

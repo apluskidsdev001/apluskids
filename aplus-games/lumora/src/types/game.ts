@@ -17,6 +17,7 @@ export type QualityPreset = "auto" | "low" | "medium" | "high" | "ultra";
 export type ResolvedQuality = "low" | "medium" | "high" | "ultra";
 export type ShadowQualityOption = "auto" | "off" | "low" | "medium" | "high";
 export type HintTextSize = "normal" | "large";
+export type BreathAccessibilityMode = "standard" | "extended" | "unlimited";
 
 export type KiroClipName =
   | "Idle"
@@ -38,7 +39,10 @@ export type KiroClipName =
   | "GetUp"
   | "HangIdle"
   | "CrouchIdle"
-  | "CrouchWalk";
+  | "CrouchWalk"
+  | "RunToDive"
+  | "TreadingWater"
+  | "Swimming";
 
 export type EnvironmentAssetKey =
   | "01_Island_Large"
@@ -69,7 +73,24 @@ export type QuestAssetKey =
   | "Lantern_Fragment_01"
   | "Lantern_Fragment_02"
   | "Lantern_Fragment_03"
-  | "Ancient_Map";
+  | "Ancient_Map"
+  | "Shrine_Puzzle_Mechanism";
+
+export type SanctuaryAssetKey =
+  | "Sanctuary_Crystal_Cluster"
+  | "Sanctuary_Giant_Mushroom"
+  | "Sanctuary_Moonbreath_Mushroom"
+  | "Sanctuary_Glowing_Flower"
+  | "Sanctuary_Stalactite"
+  | "Sanctuary_Cave_Rock"
+  | "Sanctuary_Stone_Bridge"
+  | "Sanctuary_Stone_Bridge_COL"
+  | "Sanctuary_Ruin_Arch"
+  | "Sanctuary_Fish"
+  | "Sanctuary_Activation_Stone"
+  | "Willowbrook_Cave_Entrance";
+
+export type HintAssistanceMode = "minimal" | "guided" | "direct";
 
 export type NpcAssetKey = "Elder_Rowan" | "Lumi";
 
@@ -122,6 +143,8 @@ export type ControlAction =
   | "run"
   | "crouch"
   | "interact"
+  | "dive"
+  | "ascend"
   | "pause";
 
 export interface KeyBindingSlot {
@@ -161,7 +184,9 @@ export interface UserSettings {
   muted: boolean;
   volume: number;
   hintTextSize: HintTextSize;
+  hintAssistance: HintAssistanceMode;
   companionHints: boolean;
+  breathAccessibility: BreathAccessibilityMode;
   keyBindings: KeyBindings;
   mobile: MobileControlSettings;
 }
@@ -181,9 +206,14 @@ export interface MissionObjectiveState {
 }
 
 export interface Mission01Flags {
-  // Part 01 — Welcome to Willowbrook
+  // Part 01 — The Morning the Light Changed (Redesigned Emotional Opening)
+  openingCinematicSeen: boolean;
   enteredVillageSquare: boolean;
   visitedOverlook: boolean;
+  rowanMorningSpoken: boolean;
+  villageLanternInvestigated: boolean;
+  villageReflectorFound: boolean;
+  villageLanternRestored: boolean;
   glimmerDiscovered: boolean;
   glimmerInspected: boolean;
   part01Complete: boolean;
@@ -191,12 +221,45 @@ export interface Mission01Flags {
   trailLandmark1Reached: boolean;
   trailObstaclePassed: boolean;
   clearingEntered: boolean;
-  // Part 03 — The Forgotten Lantern
+  // Part 03 — The Forgotten Lantern & Rescue of the Lost Light
   lanternShellExamined: boolean;
   lanternPulseTriggered: boolean;
-  // Part 04 — The Awakening of Lumi
+  lumiRescueRequested: boolean;
+  // Area 1 & Hidden Sanctuary — Deep Silent Pond, Moonbreath Quest & Submerged Cavern
+  pondLightstoneActivated: boolean;
+  moonbreathStoneInspected: boolean;
+  moonbreathMushroomsFound: string[];
+  moonbreathStoneActivated: boolean;
+  sanctuaryPassageDiscovered: boolean;
+  sanctuaryDiscovered: boolean;
+  sanctuaryLightstoneActivated: boolean;
+  sanctuaryPedestalDiscovered: boolean;
+  sanctuaryMechanismExamined: boolean;
+  sanctuaryConduit1Active: boolean;
+  sanctuaryCluesFound: string[];
+  sanctuaryConduit2Active: boolean;
+  sanctuaryConduit3Active: boolean;
+  sanctuaryAwakened: boolean;
+  sanctuaryPuzzleSolved: boolean;
+  sanctuaryShortcutUnlocked: boolean;
+  fragmentSanctuaryFound: boolean;
+  /** Legacy alias kept synced with fragmentSanctuaryFound for backward save compatibility */
+  fragmentPondFound: boolean;
+  // Fragment 02 — The Whispering Grove
+  groveObstructionCleared: boolean;
+  fragmentGroveFound: boolean;
+  // Fragment 03 — The Forgotten Shrine
+  shrineSolved: boolean;
+  fragmentShrineFound: boolean;
+  // Emotional Check-Ins & Finale Restoration
+  lumiCheckIn1Seen: boolean;
+  lumiCheckIn2Seen: boolean;
+  lumiReturnAllThreeDialogueSeen: boolean;
+  fragmentsPlacedCount: number;
+  // Part 04 — The Awakening of Lumi & Return to Willowbrook
   lumiAwakened: boolean;
   lumiCompanionActive: boolean;
+  lumiReturnBarksSeen: string[];
   returnedToVillage: boolean;
   // Part 05 — The Elder's Wisdom
   rowanSpoken: boolean;
@@ -243,6 +306,48 @@ export interface JournalEntry {
   title: string;
   body: string;
   unlocked: boolean;
+}
+
+export type MissionTaskStatus = "active" | "remaining" | "complete";
+
+export interface MissionTaskSubItem {
+  label: string;
+  done: boolean;
+  detail?: string;
+}
+
+export interface MissionTaskItem {
+  id: string;
+  title: string;
+  detail: string;
+  area: string;
+  status: MissionTaskStatus;
+  progressText?: string;
+  subtasks?: MissionTaskSubItem[];
+}
+
+export interface CustomMapMarker {
+  /** 2D map coordinate X (within mapBounds) */
+  mapX: number;
+  /** 2D map coordinate Z (within mapBounds) */
+  mapZ: number;
+  /** Live 3D world position for beam & directional HUD marker */
+  worldPos: Vec3Tuple;
+  label: string;
+  landmarkId?: string;
+}
+
+export interface MissionTaskBoard {
+  chapterLabel: string;
+  activePart: number;
+  activeAreaLabel: string;
+  missionComplete: boolean;
+  nextTask: MissionTaskItem;
+  remainingTasks: MissionTaskItem[];
+  completedTasks: MissionTaskItem[];
+  optionalDiscoveries: { id: string; label: string; area: string; done: boolean }[];
+  completedCount: number;
+  totalCount: number;
 }
 
 export interface TerrainPlacement {
@@ -375,6 +480,8 @@ export interface InputSnapshot {
   run: boolean;
   jumpHeld: boolean;
   jumpPressed: boolean;
+  diveHeld: boolean;
+  ascendHeld: boolean;
   interactPressed: boolean;
   crouchTogglePressed: boolean;
   slidePressed: boolean;
@@ -399,10 +506,30 @@ export interface InteractionPrompt {
     | "climb"
     | "glimmer"
     | "lantern"
+    | "village_lantern"
     | "lumi"
     | "rowan"
     | "map"
-    | "boundary";
+    | "boundary"
+    | "mushroom"
+    | "stone"
+    | "fragment"
+    | "grove"
+    | "shrine";
+}
+
+export interface BreathHudSnapshot {
+  visible: boolean;
+  breathRatio: number; // 0..1
+  breathSeconds: number;
+  maxBreathSeconds: number;
+  unlimitedNormalBreath: boolean;
+  moonbreathActive: boolean;
+  moonbreathSeconds: number;
+  maxMoonbreathSeconds: number;
+  headSubmerged: boolean;
+  inSwimWater: boolean;
+  warningLevel: "none" | "low" | "critical";
 }
 
 export interface TutorialHint {
@@ -458,6 +585,14 @@ export interface DebugMetrics {
   pointerLocked: boolean;
   physicsSteps: number;
   objectiveId: string;
+  inWater: boolean;
+  headSubmerged: boolean;
+  cameraUnderwater: boolean;
+  breathSeconds: number;
+  moonbreathSeconds: number;
+  activeFish: number;
+  activeRegion: "exterior" | "tunnel" | "sanctuary";
+  sanctuaryLoaded: boolean;
 }
 
 export interface CompletionSummary {

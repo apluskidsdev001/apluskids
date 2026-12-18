@@ -29,10 +29,10 @@ export class LumiCompanion {
 
   private readonly auraSprite: THREE.Sprite;
   private readonly auraMat: THREE.SpriteMaterial;
-  private readonly glowLight: THREE.PointLight;
   private readonly trailPoints: THREE.Points;
   private readonly trailMat: THREE.PointsMaterial;
   private readonly trailPositions: Float32Array;
+  private desiredLightIntensity = 0;
   private trailWriteIdx = 0;
   private trailTimer = 0;
 
@@ -76,12 +76,7 @@ export class LumiCompanion {
     this.group.add(this.auraSprite);
     this.ownedMaterials.push(this.auraMat);
 
-    // Subtle soft companion light on High/Ultra ONLY (0 on Low/Med)
-    this.glowLight = new THREE.PointLight("#70eeff", 0, 5.2, 2.0);
-    this.glowLight.position.set(0, 0.3, 0);
-    this.group.add(this.glowLight);
-
-    // Soft floating trail motes in world space (attached to parent scene root via Lumi group offset? Keep in local ring!)
+    // Soft floating trail motes in world space (light routed via DynamicLightPool — zero shader recompiles!)
     this.trailPositions = new Float32Array(TRAIL_MOTE_COUNT * 3);
     for (let i = 0; i < TRAIL_MOTE_COUNT; i++) {
       const a = (i / TRAIL_MOTE_COUNT) * Math.PI * 2;
@@ -105,6 +100,9 @@ export class LumiCompanion {
     this.group.add(this.trailPoints);
     this.ownedGeometries.push(trailGeo);
     this.ownedMaterials.push(this.trailMat);
+
+    // Mount preloaded Lumi immediately if cached so touching the crystal has ZERO load hitch!
+    this.prefetch();
   }
 
   private createAuraTexture(): THREE.CanvasTexture {
@@ -125,23 +123,30 @@ export class LumiCompanion {
     return tex;
   }
 
+  private mountLoadedModel(loaded: { scene: THREE.Group; animations: THREE.AnimationClip[] }): void {
+    if (this.disposed || this.model) return;
+    const clone = cloneSkinned(loaded.scene);
+    clone.scale.setScalar(1.0);
+    this.mixer = new THREE.AnimationMixer(clone);
+    for (const clip of loaded.animations) {
+      this.actions.set(clip.name, this.mixer.clipAction(clip));
+    }
+    this.model = clone;
+    this.group.add(clone);
+    this.playClip(this.currentClip, 0);
+  }
+
   prefetch(): void {
     if (this.loadStarted) return;
     this.loadStarted = true;
+    const cached = this.assets.getNpcAsset("Lumi");
+    if (cached) {
+      this.mountLoadedModel(cached);
+      return;
+    }
     void this.assets
       .ensureNpc("Lumi")
-      .then((loaded) => {
-        if (this.disposed) return;
-        const clone = cloneSkinned(loaded.scene);
-        clone.scale.setScalar(1.0);
-        this.mixer = new THREE.AnimationMixer(clone);
-        for (const clip of loaded.animations) {
-          this.actions.set(clip.name, this.mixer.clipAction(clip));
-        }
-        this.model = clone;
-        this.group.add(clone);
-        this.playClip(this.currentClip, 0);
-      })
+      .then((loaded) => this.mountLoadedModel(loaded))
       .catch(() => {
         // Glow aura remains visible if GLB fails
       });
@@ -178,8 +183,10 @@ export class LumiCompanion {
       lanternPos[2] + this.tmpDir.z * 1.15,
     );
     this.group.position.copy(this.awakenStart);
+    this.group.scale.setScalar(0.82);
+    this.auraMat.opacity = 0.28;
     this.group.visible = true;
-    this.playClip("Excited", 0.15);
+    this.playClip("Hover", 0.15);
   }
 
   activateFollowNear(playerPos: THREE.Vector3, playerFacingY: number): void {
@@ -237,8 +244,12 @@ export class LumiCompanion {
     this.lowQuality = profile.tier === "low";
     this.reducedMotion = profile.reducedMotion;
     this.trailPoints.visible = !this.lowQuality && !this.reducedMotion;
-    this.glowLight.intensity =
-      profile.tier === "ultra" ? 1.25 : profile.tier === "high" ? 0.95 : 0;
+    this.desiredLightIntensity =
+      profile.tier === "ultra" ? 1.3 : profile.tier === "high" ? 1.0 : 0;
+  }
+
+  getDesiredLightIntensity(): number {
+    return this.group.visible ? this.desiredLightIntensity : 0;
   }
 
   getActiveParticleCount(): number {
@@ -269,14 +280,26 @@ export class LumiCompanion {
     const bobY = this.reducedMotion ? 0 : Math.sin(this.elapsed * 2.8) * 0.085;
 
     if (this.mode === "awakening") {
+      // Section 9: Lumi rises slowly from the unsealed lantern, floats unsteadily at first,
+      // then brightens warmly and approaches Kiro with relief!
       this.awakeningTime += dt;
-      const t = Math.min(1, this.awakeningTime / 1.55);
+      const dur = this.reducedMotion ? 1.15 : 2.35;
+      const t = Math.min(1, this.awakeningTime / dur);
       const ease = 1 - Math.pow(1 - t, 3);
-      const spiral = (1 - ease) * 0.48;
+      const unsteady = !this.reducedMotion ? (1 - ease) * Math.sin(t * Math.PI * 5.2) * 0.24 : 0;
+      const spiral = !this.reducedMotion ? (1 - ease) * 0.36 : 0;
       this.group.position.lerpVectors(this.awakenStart, this.awakenEnd, ease);
-      this.group.position.x += Math.cos(t * Math.PI * 2.5) * spiral;
-      this.group.position.z += Math.sin(t * Math.PI * 2.5) * spiral;
-      this.group.position.y += bobY;
+      this.group.position.x += Math.cos(t * Math.PI * 2.2) * spiral + unsteady;
+      this.group.position.z += Math.sin(t * Math.PI * 2.2) * spiral;
+      this.group.position.y += bobY + (t < 0.48 ? Math.sin(t * Math.PI * 6) * 0.06 : 0);
+
+      // Gradually brighten and grow to full radiant strength as Lumi steadies!
+      const brighten = Math.max(0, Math.min(1, (t - 0.32) / 0.52));
+      this.group.scale.setScalar(0.82 + brighten * 0.18);
+      this.auraMat.opacity = 0.28 + brighten * 0.44;
+      if (t >= 0.56 && this.currentClip !== "Excited") {
+        this.playClip("Excited", 0.24);
+      }
 
       // Face Kiro warmly
       const dx = playerPos.x - this.group.position.x;
@@ -286,6 +309,8 @@ export class LumiCompanion {
       }
 
       if (t >= 1) {
+        this.group.scale.setScalar(1.0);
+        this.auraMat.opacity = 0.62;
         this.mode = "dialogue";
         this.playClip("Hover", 0.28);
       }

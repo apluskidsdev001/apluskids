@@ -55,6 +55,8 @@ export class SkyAndAtmosphere {
   private elapsed = 0;
   private mood: "skyway" | "dawn";
   private reducedMotion = false;
+  private shadowsAllowed = true;
+  private shadowsSuppressed = false;
 
   constructor(
     scene: THREE.Scene,
@@ -573,7 +575,8 @@ export class SkyAndAtmosphere {
     scene: THREE.Scene,
     skyConfig: LevelDefinition["sky"],
   ): void {
-    this.sunLight.castShadow = profile.shadowsEnabled;
+    this.shadowsAllowed = profile.shadowsEnabled;
+    this.sunLight.castShadow = this.shadowsAllowed && !this.shadowsSuppressed;
     if (profile.shadowsEnabled) {
       const size = profile.shadowMapSize;
       if (this.sunLight.shadow.mapSize.x !== size) {
@@ -647,6 +650,24 @@ export class SkyAndAtmosphere {
 
   update(dt: number, focusPos: THREE.Vector3, cameraPos: THREE.Vector3): void {
     this.elapsed += this.reducedMotion ? dt * 0.12 : dt;
+
+    // Move directional shadow camera smoothly with Kiro only when shadows are actively rendering
+    if (this.sunLight.castShadow) {
+      const snap = 0.25;
+      const sx = Math.round(focusPos.x / snap) * snap;
+      const sy = Math.round(focusPos.y / snap) * snap;
+      const sz = Math.round(focusPos.z / snap) * snap;
+      this.sunLight.target.position.set(sx, sy, sz);
+      this.sunLight.position.set(
+        sx + this.sunOffset.x,
+        sy + this.sunOffset.y,
+        sz + this.sunOffset.z,
+      );
+    }
+
+    // Skip exterior sky/sunbeam/cloud uploads entirely while underground in cave or Sanctuary!
+    if (!this.skyMesh.visible) return;
+
     this.skyMaterial.uniforms.uTime.value = this.elapsed;
     this.sunbeamMat.uniforms.uTime.value = this.elapsed;
 
@@ -654,31 +675,40 @@ export class SkyAndAtmosphere {
     this.skyMesh.position.copy(cameraPos);
     this.distantHorizon?.update(cameraPos);
 
-    // Move directional shadow camera smoothly with Kiro (snapped slightly to minimize shadow texel shimmer)
-    const snap = 0.25;
-    const sx = Math.round(focusPos.x / snap) * snap;
-    const sy = Math.round(focusPos.y / snap) * snap;
-    const sz = Math.round(focusPos.z / snap) * snap;
-    this.sunLight.target.position.set(sx, sy, sz);
-    this.sunLight.position.set(
-      sx + this.sunOffset.x,
-      sy + this.sunOffset.y,
-      sz + this.sunOffset.z,
-    );
-
     // Drift faceted clouds gently across the twilight sky
-    for (let i = 0; i < this.activeCloudCount; i++) {
-      const c = this.cloudData[i];
-      const halfSpan = c.wrapSpan * 0.5;
-      const driftX = ((((c.baseX + this.elapsed * c.speed + halfSpan) % c.wrapSpan) + c.wrapSpan) % c.wrapSpan) - halfSpan;
-      const bobY = c.baseY + Math.sin(this.elapsed * 0.28 + i) * 0.28;
-      this.tmpPos.set(driftX, bobY, c.baseZ);
-      this.tmpQuat.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, c.rotY);
-      this.tmpScale.set(c.scaleX, c.scaleY, c.scaleZ);
-      this.tmpMat.compose(this.tmpPos, this.tmpQuat, this.tmpScale);
-      this.cloudMesh.setMatrixAt(i, this.tmpMat);
+    if (this.cloudMesh.visible) {
+      for (let i = 0; i < this.activeCloudCount; i++) {
+        const c = this.cloudData[i];
+        const halfSpan = c.wrapSpan * 0.5;
+        const driftX = ((((c.baseX + this.elapsed * c.speed + halfSpan) % c.wrapSpan) + c.wrapSpan) % c.wrapSpan) - halfSpan;
+        const bobY = c.baseY + Math.sin(this.elapsed * 0.28 + i) * 0.28;
+        this.tmpPos.set(driftX, bobY, c.baseZ);
+        this.tmpQuat.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, c.rotY);
+        this.tmpScale.set(c.scaleX, c.scaleY, c.scaleZ);
+        this.tmpMat.compose(this.tmpPos, this.tmpQuat, this.tmpScale);
+        this.cloudMesh.setMatrixAt(i, this.tmpMat);
+      }
+      this.cloudMesh.instanceMatrix.needsUpdate = true;
     }
-    this.cloudMesh.instanceMatrix.needsUpdate = true;
+  }
+
+  /** Suppresses directional shadow-map rendering while inside enclosed underground tunnels (0 shadow pass cost!). */
+  setShadowsSuppressed(suppressed: boolean): void {
+    if (this.shadowsSuppressed === suppressed) return;
+    this.shadowsSuppressed = suppressed;
+    this.sunLight.castShadow = this.shadowsAllowed && !this.shadowsSuppressed;
+  }
+
+  /** Toggles exterior sky dome, clouds, distant mountains & sunbeams (culling them inside enclosed underground caverns while preserving lights!). */
+  setExteriorVisualsVisible(visible: boolean): void {
+    this.skyMesh.visible = visible;
+    this.cloudMesh.visible = visible;
+    if (this.distantHorizon) {
+      this.distantHorizon.group.visible = visible;
+    }
+    for (const beam of this.sunbeamMeshes) {
+      beam.visible = visible;
+    }
   }
 
   dispose(scene: THREE.Scene): void {

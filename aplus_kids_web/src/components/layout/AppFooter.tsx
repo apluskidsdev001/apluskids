@@ -3,7 +3,14 @@
 import { usePathname } from "next/navigation";
 import Footer from "./Footer";
 
-const hiddenFooterPaths = ["/birthdays", "/kids-champ", "/admin", "/login", "/register"];
+const hiddenFooterPaths = [
+  "/birthdays",
+  "/kids-champ",
+  "/kids-zone/play",
+  "/admin",
+  "/login",
+  "/register",
+];
 
 export default function AppFooter() {
   const pathname = usePathname();

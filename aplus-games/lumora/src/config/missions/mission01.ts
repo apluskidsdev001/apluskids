@@ -6,7 +6,13 @@ import type {
   WillowbrookAssetKey,
 } from "../../types/game";
 import type { LightstoneConfig } from "../../world/LightstoneCheckpoint";
-import { getWillowbrookHeight } from "../../world/WillowbrookTerrain";
+import {
+  SANCTUARY_CENTER,
+  SANCTUARY_WATER_Y,
+  SILENT_POND_CAVE_MOUTH,
+  getWillowbrookHeight,
+  sampleSilentPondInfo,
+} from "../../world/WillowbrookTerrain";
 
 export interface WillowbrookPropPlacement {
   id: string;
@@ -25,7 +31,17 @@ export interface MapLandmarkSpec {
   label: string;
   x: number;
   z: number;
-  kind: "village" | "lightstone" | "npc" | "woodland" | "lantern" | "bridge" | "overlook";
+  kind:
+    | "village"
+    | "lightstone"
+    | "npc"
+    | "woodland"
+    | "lantern"
+    | "bridge"
+    | "overlook"
+    | "pond"
+    | "grove"
+    | "shrine";
   note: string;
   labelSide: "left" | "right";
   labelDy?: number;
@@ -52,6 +68,38 @@ export interface Mission01Definition {
   };
   starterLightstone: LightstoneConfig;
   officialLightstone: LightstoneConfig;
+  pondLightstone: LightstoneConfig;
+  sanctuaryLightstone: LightstoneConfig;
+  silentPond: {
+    center: [number, number];
+    surfaceY: number;
+    activationStonePos: Vec3Tuple;
+    caveEntrancePos: Vec3Tuple;
+    /** @deprecated Legacy alias pointing to caveEntrancePos for backward diagnostics */
+    fragmentPos: Vec3Tuple;
+    waterfallPos: Vec3Tuple;
+    mushrooms: { id: string; label: string; hint: string; position: Vec3Tuple }[];
+  };
+  hiddenSanctuary: {
+    center: Vec3Tuple;
+    waterY: number;
+    arrivalShorePos: Vec3Tuple;
+    overlookPos: Vec3Tuple;
+    rechargeBasinPos: Vec3Tuple;
+    mechanismPos: Vec3Tuple;
+    fragmentPos: Vec3Tuple;
+    returnSpringPos: Vec3Tuple;
+  };
+  whisperingGrove: {
+    sanctuaryPos: Vec3Tuple;
+    fragmentPos: Vec3Tuple;
+    tracePoints: Vec3Tuple[];
+  };
+  forgottenShrine: {
+    centerPos: Vec3Tuple;
+    mechanismPos: Vec3Tuple;
+    fragmentPos: Vec3Tuple;
+  };
   villageSquareZone: { x: number; z: number; radius: number };
   villageReturnZone: { x: number; z: number; radius: number };
   overlookZone: { x: number; z: number; radius: number };
@@ -323,15 +371,54 @@ export function buildMission01Definition(): Mission01Definition {
     [-8.4, -71.5, 1.42, "Tree_Moonwillow"],
     [8.2, -73.0, 1.38, "Tree_Golden_Umbrella"],
 
-    // Part 03–04 — Ancient Tree Clearing Amphitheater Ring (keeps center (0,-81.5) sunlit & clear!)
-    [-12.5, -77.5, 1.48, "Tree_Cloudpine"],
-    [12.4, -78.0, 1.44, "Tree_Cloudpine"],
-    [-14.2, -84.0, 1.52, "Tree_Moonwillow"],
-    [14.0, -84.5, 1.5, "Tree_Moonwillow"],
-    [-10.8, -91.5, 1.55, "Tree_Cloudpine"],
-    [10.8, -91.8, 1.55, "Tree_Cloudpine"],
-    [-4.8, -94.0, 1.5, "Tree_Emerald"],
-    [4.8, -94.2, 1.52, "Tree_Emerald"],
+    // Part 03–04 — Ancient Tree Clearing Amphitheater Ring (open arches West -> Silent Pond, East -> Grove, North -> Shrine!)
+    [-11.8, -73.8, 1.48, "Tree_Cloudpine"],
+    [12.5, -72.8, 1.44, "Tree_Cloudpine"],
+    [-12.2, -88.4, 1.52, "Tree_Moonwillow"],
+    [14.0, -85.2, 1.5, "Tree_Moonwillow"],
+    [-9.8, -92.5, 1.55, "Tree_Cloudpine"],
+    [12.6, -90.0, 1.52, "Tree_Cloudpine"],
+    [-4.8, -94.5, 1.5, "Tree_Emerald"],
+    [0.2, -95.4, 1.52, "Tree_Emerald"],
+
+    // Area 1 — The Silent Pond Surrounding Atmospheric Woodland Ring (keeps water basin & trails clear!)
+    [-21.5, -67.5, 1.58, "Tree_Moonwillow"],
+    [-29.2, -65.2, 1.62, "Tree_Emerald"],
+    [-37.5, -67.5, 1.54, "Tree_Cloudpine"],
+    [-45.2, -72.5, 1.56, "Tree_Moonwillow"],
+    [-50.5, -79.0, 1.58, "Tree_Cloudpine"],
+    [-51.8, -87.5, 1.6, "Tree_Emerald"],
+    [-49.5, -95.2, 1.55, "Tree_Cloudpine"],
+    [-43.5, -103.5, 1.52, "Tree_Cloudpine"],
+    [-32.5, -105.5, 1.56, "Tree_Moonwillow"],
+    [-22.0, -103.8, 1.5, "Tree_Emerald"],
+    [-14.5, -96.8, 1.44, "Tree_Blossom"],
+    [-19.2, -76.5, 1.34, "Tree_Golden_Umbrella"],
+
+    // Area 2 — The Whispering Grove Dense Cathedral Woodland (branching trails & ancient root sanctuary!)
+    [22.0, -69.5, 1.52, "Tree_Emerald"],
+    [23.5, -79.2, 1.56, "Tree_Moonwillow"],
+    [29.5, -75.0, 1.64, "Tree_Cloudpine"],
+    [31.0, -61.0, 1.54, "Tree_Emerald"],
+    [39.0, -60.5, 1.58, "Tree_Moonwillow"],
+    [47.5, -65.5, 1.62, "Tree_Cloudpine"],
+    [49.8, -73.8, 1.68, "Tree_Emerald"],
+    [48.2, -82.5, 1.62, "Tree_Moonwillow"],
+    [41.5, -88.2, 1.56, "Tree_Cloudpine"],
+    [32.5, -88.5, 1.52, "Tree_Golden_Umbrella"],
+    [22.5, -60.0, 1.48, "Tree_Blossom"],
+    [34.5, -71.5, 1.42, "Tree_Blossom"],
+    [16.5, -67.5, 1.44, "Tree_Emerald"],
+
+    // Area 3 — The Forgotten Shrine Elevated Hillside & Scenic Rim (keeps southern panoramic valley vista OPEN!)
+    [6.5, -105.5, 1.48, "Tree_Cloudpine"],
+    [3.8, -116.5, 1.54, "Tree_Moonwillow"],
+    [6.2, -128.5, 1.58, "Tree_Cloudpine"],
+    [16.5, -132.5, 1.6, "Tree_Emerald"],
+    [26.8, -128.8, 1.56, "Tree_Cloudpine"],
+    [31.8, -118.2, 1.54, "Tree_Moonwillow"],
+    [32.2, -106.5, 1.5, "Tree_Golden_Umbrella"],
+    [17.5, -93.8, 1.4, "Tree_Blossom"],
 
     // Part 06 — Riverbank & Far Side of Broken Bridge (scenic vistas!)
     [-14.8, 29.8, 1.3, "Tree_Moonwillow"],
@@ -351,20 +438,20 @@ export function buildMission01Definition(): Mission01Definition {
     [24.5, -24.0, 1.5, "Tree_Cloudpine"],
     [20.5, -36.5, 1.52, "Tree_Moonwillow"],
     [21.0, -54.0, 1.54, "Tree_Cloudpine"],
-    [19.5, -72.0, 1.52, "Tree_Cloudpine"],
     [-23.5, -52.0, 1.55, "Tree_Cloudpine"],
-    [-22.0, -72.0, 1.55, "Tree_Cloudpine"],
     [-11.0, 32.5, 1.4, "Tree_Cloudpine"],
     [1.0, 34.5, 1.38, "Tree_Emerald"],
     [14.5, 31.5, 1.44, "Tree_Cloudpine"],
   ];
 
-  const trees: PropInstancePlacement[] = treeSpecs.map(([x, z, scale, variety], i) => ({
-    position: groundPos(x, z, -0.06),
-    rotationY: ((i * 1.618) % 1) * Math.PI * 2,
-    scale,
-    variety,
-  }));
+  const trees: PropInstancePlacement[] = treeSpecs
+    .filter(([x, z]) => sampleSilentPondInfo(x, z).rNorm > 1.12)
+    .map(([x, z, scale, variety], i) => ({
+      position: groundPos(x, z, -0.06),
+      rotationY: ((i * 1.618) % 1) * Math.PI * 2,
+      scale,
+      variety,
+    }));
 
   // Lush grounded bushes framing village yards, woodland trail edges, clearing rim & riverbanks
   const bushSpecs: [number, number, number, "Bush_Emerald" | "Bush_Berry" | "Bush_Blossom"][] = [
@@ -405,14 +492,40 @@ export function buildMission01Definition(): Mission01Definition {
     [-15.6, 28.4, 1.04, "Bush_Blossom"],
     [-27.5, 22.4, 1.12, "Bush_Berry"],
     [-27.8, 27.6, 1.1, "Bush_Emerald"],
+    // Silent Pond lush shoreline shrubs
+    [-15.8, -75.5, 1.08, "Bush_Emerald"],
+    [-21.2, -71.8, 1.12, "Bush_Blossom"],
+    [-31.2, -68.8, 1.14, "Bush_Berry"],
+    [-40.5, -73.8, 1.15, "Bush_Emerald"],
+    [-47.2, -88.2, 1.16, "Bush_Berry"],
+    [-39.8, -96.5, 1.12, "Bush_Emerald"],
+    [-22.4, -96.8, 1.08, "Bush_Blossom"],
+    [-14.8, -91.2, 1.04, "Bush_Emerald"],
+    // Whispering Grove rich underbrush clusters
+    [16.2, -79.0, 1.15, "Bush_Emerald"],
+    [24.2, -70.8, 1.18, "Bush_Berry"],
+    [29.5, -80.2, 1.16, "Bush_Blossom"],
+    [35.2, -68.8, 1.2, "Bush_Emerald"],
+    [44.8, -69.5, 1.22, "Bush_Berry"],
+    [45.2, -77.8, 1.2, "Bush_Emerald"],
+    [35.8, -79.2, 1.14, "Bush_Blossom"],
+    // Forgotten Shrine mossy hillside shrubs
+    [9.2, -96.2, 1.1, "Bush_Emerald"],
+    [27.2, -106.8, 1.12, "Bush_Blossom"],
+    [26.2, -116.5, 1.14, "Bush_Berry"],
+    [8.6, -118.2, 1.15, "Bush_Emerald"],
+    [12.5, -126.8, 1.12, "Bush_Blossom"],
+    [21.8, -126.5, 1.14, "Bush_Emerald"],
   ];
 
-  const bushes: PropInstancePlacement[] = bushSpecs.map(([x, z, scale, variety], i) => ({
-    position: groundPos(x, z, -0.04),
-    rotationY: ((i * 2.13) % 1) * Math.PI * 2,
-    scale,
-    variety,
-  }));
+  const bushes: PropInstancePlacement[] = bushSpecs
+    .filter(([x, z]) => sampleSilentPondInfo(x, z).rNorm > 1.08)
+    .map(([x, z, scale, variety], i) => ({
+      position: groundPos(x, z, -0.04),
+      rotationY: ((i * 2.13) % 1) * Math.PI * 2,
+      scale,
+      variety,
+    }));
 
   const exclusions: ExclusionZone[] = [
     { x: 0.0, z: 24.0, radius: 3.4 }, // Spawn
@@ -429,6 +542,15 @@ export function buildMission01Definition(): Mission01Definition {
     { x: 0.2, z: -30.5, radius: 2.4 }, // First Glimmer
     { x: 0.0, z: -83.5, radius: 5.5 }, // Ancient Tree & Lantern hollow
     { x: -21.5, z: 24.8, radius: 5.2 }, // Broken River Bridge span
+    // Rescue of the Lost Light exclusion zones (keeps expanded 15.4m deep pond, checkpoints, stones & shrine unobstructed!)
+    { x: -30.0, z: -87.0, radius: 17.8 }, // Expanded Silent Pond water basin
+    { x: -12.2, z: -79.0, radius: 2.6 }, // Silent Pond A Plus TV Lightstone
+    { x: -14.6, z: -95.2, radius: 2.8 }, // Ancient Moonbreath Activation Stone
+    { x: -23.5, z: -66.8, radius: 2.6 }, // Moonbreath Mushroom #1 hollow
+    { x: -38.8, z: -104.5, radius: 2.8 }, // Moonbreath Mushroom #2 waterfall rocks
+    { x: -50.5, z: -83.0, radius: 3.0 }, // Moonbreath Mushroom #3 shaded alcove
+    { x: 40.5, z: -73.0, radius: 4.8 }, // Whispering Grove ancient root sanctuary
+    { x: 16.5, z: -119.5, radius: 7.2 }, // Forgotten Shrine courtyard & puzzle pedestals
   ];
 
   const starterLightstone: LightstoneConfig = {
@@ -447,6 +569,26 @@ export function buildMission01Definition(): Mission01Definition {
     position: groundPos(3.8, -3.2, 0),
     spawnOffset: [-2.4, 0.05, 1.2],
     facingY: Math.PI,
+    isStarterAnchor: false,
+    startsDormant: true,
+  };
+
+  const pondLightstone: LightstoneConfig = {
+    id: "ls_silent_pond",
+    name: "Silent Pond Lightstone",
+    position: groundPos(-12.2, -79.0, 0),
+    spawnOffset: [2.2, 0.05, -0.4],
+    facingY: -Math.PI * 0.55,
+    isStarterAnchor: false,
+    startsDormant: true,
+  };
+
+  const sanctuaryLightstone: LightstoneConfig = {
+    id: "ls_hidden_sanctuary",
+    name: "Hidden Sanctuary Lightstone",
+    position: [-97.2, 1.85, -113.4],
+    spawnOffset: [0.8, 0.05, -2.4],
+    facingY: -Math.PI * 0.5,
     isStarterAnchor: false,
     startsDormant: true,
   };
@@ -518,9 +660,59 @@ export function buildMission01Definition(): Mission01Definition {
       x: 0.0,
       z: -82.6,
       kind: "lantern",
-      note: "Mossy clearing where Lumi awakened from the damaged lantern.",
+      note: "Mossy clearing where Lumi's broken ancient lantern rests.",
       labelSide: "right",
       labelDy: 0,
+    },
+    {
+      id: "lm_silent_pond",
+      label: "The Silent Pond",
+      x: -30.0,
+      z: -87.0,
+      kind: "pond",
+      note: "Deep misty woodland pond hiding a submerged Light Fragment and Moonbreath lore.",
+      labelSide: "left",
+      labelDy: 0,
+    },
+    {
+      id: "lm_pond_lightstone",
+      label: "Pond Lightstone",
+      x: -12.2,
+      z: -79.0,
+      kind: "lightstone",
+      note: "Safe-ground A Plus TV Lightstone beside the Silent Pond.",
+      labelSide: "left",
+      labelDy: 14,
+    },
+    {
+      id: "lm_hidden_sanctuary",
+      label: "Hidden Sanctuary",
+      x: -46.0,
+      z: -102.0,
+      kind: "shrine",
+      note: "Secret luminous crystal cavern hidden beneath the deepest shelf of the Silent Pond.",
+      labelSide: "left",
+      labelDy: -6,
+    },
+    {
+      id: "lm_whispering_grove",
+      label: "The Whispering Grove",
+      x: 40.5,
+      z: -73.0,
+      kind: "grove",
+      note: "Dense cathedral woods where ancient roots tangle around a fallen Light Fragment.",
+      labelSide: "right",
+      labelDy: 0,
+    },
+    {
+      id: "lm_forgotten_shrine",
+      label: "The Forgotten Shrine",
+      x: 16.5,
+      z: -119.5,
+      kind: "shrine",
+      note: "Elevated hillside ruin housing an old carved stone ring mechanism.",
+      labelSide: "left",
+      labelDy: -2,
     },
     {
       id: "lm_broken_bridge",
@@ -539,23 +731,79 @@ export function buildMission01Definition(): Mission01Definition {
     title: "A New Beginning",
     chapterLabel: "Mission 01 · A New Beginning",
     storyIntro:
-      "Misty dawn breaks over Willowbrook. Explore the village paths and follow any mysterious light near the northern woodland edge.",
+      "The Morning the Light Changed — Twilight-dawn settles over Willowbrook after the great storm. Help the quiet village and uncover the mysterious light beyond the northern woods.",
     spawn: {
       position: groundPos(0.0, 24.0, 0.05),
       facingY: Math.PI,
     },
-    fallResetY: -7.5,
+    fallResetY: -26.0,
     sky: {
       zenithColor: "#061430",
       horizonColor: "#4b4573",
       bottomColor: "#121f32",
       sunDirection: [-0.66, 0.12, -0.74],
       fogColor: "#35496d",
-      fogNear: 38,
-      fogFar: 146,
+      fogNear: 42,
+      fogFar: 172,
     },
     starterLightstone,
     officialLightstone,
+    pondLightstone,
+    sanctuaryLightstone,
+    silentPond: {
+      center: [-30.0, -87.0],
+      surfaceY: 0.85,
+      activationStonePos: groundPos(-14.6, -95.2, 0),
+      caveEntrancePos: [...SILENT_POND_CAVE_MOUTH] as Vec3Tuple,
+      fragmentPos: [...SILENT_POND_CAVE_MOUTH] as Vec3Tuple,
+      waterfallPos: groundPos(-38.5, -101.6, 0),
+      mushrooms: [
+        {
+          id: "mb_tree",
+          label: "Ancient Tree Moonbreath Mushroom",
+          hint: "Beneath the gnarled roots of the large ancient tree south of the Silent Pond.",
+          position: groundPos(-23.5, -66.8, 0),
+        },
+        {
+          id: "mb_waterfall",
+          label: "Waterfall Moonbreath Mushroom",
+          hint: "Along the mist-damp mossy rocks beside the small northern waterfall.",
+          position: groundPos(-38.8, -104.5, 0),
+        },
+        {
+          id: "mb_alcove",
+          label: "Shaded Alcove Moonbreath Mushroom",
+          hint: "Inside the mossy shaded woodland rock alcove west of the Silent Pond.",
+          position: groundPos(-50.5, -83.0, 0),
+        },
+      ],
+    },
+    hiddenSanctuary: {
+      center: [...SANCTUARY_CENTER] as Vec3Tuple,
+      waterY: SANCTUARY_WATER_Y,
+      arrivalShorePos: [-92.5, -0.85, -118.0],
+      overlookPos: [-98.0, 1.85, -118.0],
+      rechargeBasinPos: [-95.5, 0.2, -123.8],
+      mechanismPos: [-122.0, 2.55, -118.0],
+      fragmentPos: [-122.0, 4.0, -118.0],
+      returnSpringPos: [-98.5, 1.85, -106.5],
+    },
+    whisperingGrove: {
+      sanctuaryPos: groundPos(40.5, -73.0, 0),
+      fragmentPos: groundPos(40.5, -73.0, 0.65),
+      tracePoints: [
+        groundPos(10.5, -78.0, 0.35),
+        groundPos(19.5, -74.8, 0.38),
+        groundPos(26.8, -83.5, 0.35),
+        groundPos(34.8, -65.2, 0.35),
+        groundPos(36.5, -79.0, 0.38),
+      ],
+    },
+    forgottenShrine: {
+      centerPos: groundPos(16.5, -119.5, 0),
+      mechanismPos: groundPos(16.5, -119.5, 0),
+      fragmentPos: groundPos(16.5, -119.5, 1.38),
+    },
     villageSquareZone: { x: 0.0, z: -1.0, radius: 8.5 },
     villageReturnZone: { x: 0.0, z: -22.0, radius: 10.5 },
     overlookZone: { x: 18.8, z: -5.5, radius: 5.5 },
@@ -620,25 +868,31 @@ export function buildMission01Definition(): Mission01Definition {
         groundPos(-4.2, -42.0, 1.05),
         groundPos(3.5, -78.5, 1.15),
         groundPos(-14.8, 22.8, 1.0),
+        groundPos(-17.0, -78.0, 1.15), // Silent Pond shoreline butterflies
+        groundPos(28.5, -72.0, 1.2), // Whispering Grove sunny shafts
+        groundPos(37.5, -76.5, 1.25), // Whispering Grove sanctuary
       ],
       deerZones: [
         groundPos(-12.2, -53.5, 0), // Quiet Woodland Side Glade
         groundPos(11.4, -44.2, 0), // East Woodland Margin
+        groundPos(27.5, -66.0, 0), // Whispering Grove quiet south glade
       ],
       rabbitZones: [
         groundPos(8.2, -52.5, 0), // East Bypass Meadow
         groundPos(15.6, -14.5, 0), // Eastern Overlook Slope
+        groundPos(-19.5, -72.5, 0), // Silent Pond southern mossy rim
       ],
       squirrelZones: [
         groundPos(-6.8, -37.8, 0), // Woodland Trail Entrance
         groundPos(6.4, -75.8, 0), // Ancient Clearing Margin
+        groundPos(31.5, -83.0, 0), // Whispering Grove northern trees
       ],
       owlPerches: [
         // Perched calmly on a mossy ancient root boulder beside the Ancient Tree (folded-wing, NEVER flies!)
         groundPos(4.5, -83.4, 1.15),
       ],
     },
-    mapBounds: { minX: -36, maxX: 28, minZ: -94, maxZ: 34 },
+    mapBounds: { minX: -54, maxX: 54, minZ: -134, maxZ: 34 },
     mapLandmarks,
   };
 }

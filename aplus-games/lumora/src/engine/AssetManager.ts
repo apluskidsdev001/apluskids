@@ -1,23 +1,28 @@
 import * as THREE from "three";
+import { FBXLoader } from "three/examples/jsm/loaders/FBXLoader.js";
 import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import {
   APLUS_CHECKPOINT_LOGO,
   NPC_ASSETS,
   QUEST_ASSETS,
+  SANCTUARY_ASSETS,
   WILDLIFE_ASSETS,
   WILLOWBROOK_ASSETS,
 } from "../config/assetRegistry";
 import {
   ENVIRONMENT_ASSETS,
   KIRO_ASSET_PATH,
+  KIRO_EXTRA_FBX_ANIMATIONS,
   KIRO_LOAD_WEIGHT,
   VEGETATION_ASSETS,
   type TreeBillboardSpec,
 } from "../config/assets";
+import { retargetFbxClipToKiro } from "../gameplay/AnimationRetargeter";
 import type {
   EnvironmentAssetKey,
   NpcAssetKey,
   QuestAssetKey,
+  SanctuaryAssetKey,
   VegetationAssetKey,
   WildlifeSpeciesKey,
   WillowbrookAssetKey,
@@ -70,10 +75,12 @@ export interface LoadedQuestAsset {
 
 export class AssetManager {
   private readonly loader = new GLTFLoader();
+  private readonly fbxLoader = new FBXLoader();
   private readonly envCache = new Map<EnvironmentAssetKey, LoadedEnvironmentAsset>();
   private readonly vegCache = new Map<VegetationAssetKey, LoadedVegetationAsset>();
   private readonly wbCache = new Map<WillowbrookAssetKey, LoadedWillowbrookAsset>();
   private readonly questCache = new Map<QuestAssetKey, LoadedQuestAsset>();
+  private readonly sanctuaryCache = new Map<SanctuaryAssetKey, THREE.Group>();
   private readonly npcCache = new Map<NpcAssetKey, LoadedCharacterAsset>();
   private readonly wildlifeCache = new Map<WildlifeSpeciesKey, LoadedWildlifeAsset>();
   private readonly brandTextures = new Map<string, THREE.Texture>();
@@ -108,9 +115,34 @@ export class AssetManager {
           this.prepareMaterial(mesh.material, false);
         }
       });
+
+      // Stream & retarget the 3 supplied Mixamo swimming/diving FBX clips directly onto Kiro's exact 33-bone rig
+      const combinedClips: THREE.AnimationClip[] = [...gltf.animations];
+      const fbxClips = await Promise.all(
+        KIRO_EXTRA_FBX_ANIMATIONS.map(async (spec) => {
+          try {
+            const fbxGroup = await this.loadFbx(spec.path);
+            const rawClip = fbxGroup.animations[0];
+            if (!rawClip) return null;
+            return retargetFbxClipToKiro(gltf.scene, fbxGroup, rawClip, {
+              targetClipName: spec.clipName,
+              stripHorizontalRootMotion: spec.stripHorizontalRootMotion,
+              hipsVerticalBiasM: spec.hipsVerticalBiasM,
+              clampVerticalDeltaM: spec.clampVerticalDeltaM,
+            });
+          } catch (err) {
+            console.warn(`Optional FBX animation ${spec.clipName} failed to load:`, err);
+            return null;
+          }
+        }),
+      );
+      for (const clip of fbxClips) {
+        if (clip) combinedClips.push(clip);
+      }
+
       this.characterAsset = {
         scene: gltf.scene,
-        animations: gltf.animations,
+        animations: combinedClips,
       };
       return this.characterAsset;
     });
@@ -184,6 +216,14 @@ export class AssetManager {
               std.emissive.set("#52f0ff");
               std.emissiveIntensity = 1.1;
             }
+          } else if (key === "Shrine_Puzzle_Mechanism" && (mesh.material as THREE.MeshStandardMaterial).isMeshStandardMaterial) {
+            const std = mesh.material as THREE.MeshStandardMaterial;
+            const matName = std.name.toLowerCase();
+            if (matName.includes("rune") || matName.includes("crystal")) {
+              std.emissive.set("#42d8e8");
+              std.emissiveIntensity = 0.85;
+              std.roughness = 0.25;
+            }
           }
         }
       });
@@ -191,6 +231,41 @@ export class AssetManager {
       this.questCache.set(key, loaded);
       return loaded;
     });
+  }
+
+  /** Lazily loads & caches a Blender-generated Sanctuary / Pond GLB asset asynchronously (never blocks startup!). */
+  ensureSanctuaryAsset(key: SanctuaryAssetKey): Promise<THREE.Group> {
+    const existing = this.sanctuaryCache.get(key);
+    if (existing) return Promise.resolve(existing);
+    return this.deduplicate(`sanctuary:${key}`, async () => {
+      const cfg = SANCTUARY_ASSETS[key];
+      const gltf = await this.loadGltf(cfg.path);
+      gltf.scene.traverse((obj) => {
+        if ((obj as THREE.Mesh).isMesh) {
+          const mesh = obj as THREE.Mesh;
+          const isCollider = key.endsWith("_COL");
+          mesh.castShadow = !isCollider;
+          mesh.receiveShadow = !isCollider;
+          const hasVC = Boolean(mesh.geometry.getAttribute("color"));
+          if (!isCollider) {
+            this.prepareMaterial(mesh.material, hasVC, false);
+          }
+        }
+      });
+      this.sanctuaryCache.set(key, gltf.scene);
+      return gltf.scene;
+    });
+  }
+
+  /** Streams the entire Hidden Sanctuary asset pack asynchronously in parallel (concealed inside the submerged tunnel). */
+  async ensureSanctuaryPack(): Promise<Map<SanctuaryAssetKey, THREE.Group>> {
+    const keys = Object.keys(SANCTUARY_ASSETS) as SanctuaryAssetKey[];
+    await Promise.all(keys.map((k) => this.ensureSanctuaryAsset(k)));
+    return this.sanctuaryCache;
+  }
+
+  getSanctuaryAsset(key: SanctuaryAssetKey): THREE.Group | null {
+    return this.sanctuaryCache.get(key) ?? null;
   }
 
   /**
@@ -298,6 +373,55 @@ export class AssetManager {
       vegetation: this.vegCache,
       brandLogo,
     };
+  }
+
+  /**
+   * Preloads Mission 01 NPCs (`Elder_Rowan`, `Lumi`), quest lantern/fragments, and active-tier wildlife
+   * right inside the A+ Logo Loading Screen so gameplay and E-key interactions have ZERO mid-play load hitches!
+   */
+  async preloadMission01RuntimeExtras(
+    includeWildlife: boolean,
+    includeNearWildlifeLod: boolean,
+    onProgress?: (ratio: number, label: string) => void,
+  ): Promise<void> {
+    const wildlifeList: WildlifeSpeciesKey[] = includeWildlife
+      ? ["Bluebird", "Butterfly", "Deer", "Rabbit", "Squirrel", "Owl"]
+      : [];
+    const totalTasks = 7 + wildlifeList.length; // Rowan + Lumi + Lantern LOD0/1 + 3 Fragments + Wildlife
+    let done = 0;
+    const tick = (label: string) => {
+      done += 1;
+      onProgress?.(Math.min(1, done / totalTasks), label);
+    };
+
+    await Promise.all([
+      this.ensureNpc("Elder_Rowan")
+        .then(() => tick("Welcoming Elder Rowan..."))
+        .catch(() => tick("Welcoming Elder Rowan...")),
+      this.ensureNpc("Lumi")
+        .then(() => tick("Awakening companion Lumi..."))
+        .catch(() => tick("Awakening companion Lumi...")),
+      this.ensureQuestAsset("Ancient_Magical_Lantern")
+        .then(() => tick("Preparing Ancient Lantern..."))
+        .catch(() => tick("Preparing Ancient Lantern...")),
+      this.ensureQuestAsset("Ancient_Magical_Lantern_LOD1")
+        .then(() => tick("Preparing distant lantern LOD..."))
+        .catch(() => tick("Preparing distant lantern LOD...")),
+      this.ensureQuestAsset("Lantern_Fragment_01")
+        .then(() => tick("Preparing clearing relics..."))
+        .catch(() => tick("Preparing clearing relics...")),
+      this.ensureQuestAsset("Lantern_Fragment_02")
+        .then(() => tick("Preparing clearing relics..."))
+        .catch(() => tick("Preparing clearing relics...")),
+      this.ensureQuestAsset("Lantern_Fragment_03")
+        .then(() => tick("Preparing clearing relics..."))
+        .catch(() => tick("Preparing clearing relics...")),
+      ...wildlifeList.map((species) =>
+        this.ensureWildlifeSpecies(species, includeNearWildlifeLod)
+          .then(() => tick(`Preparing woodland ${species.toLowerCase()}s...`))
+          .catch(() => tick(`Preparing woodland ${species.toLowerCase()}s...`)),
+      ),
+    ]);
   }
 
   /**
@@ -507,6 +631,17 @@ export class AssetManager {
     });
   }
 
+  private async loadFbx(path: string): Promise<THREE.Group> {
+    const resolvedUrl = new URL(path, window.location.href).href;
+    const response = await fetch(resolvedUrl);
+    if (!response.ok) {
+      throw new Error(`Failed to fetch FBX animation (${response.status}): ${path}`);
+    }
+    const buffer = await response.arrayBuffer();
+    this.totalBytesLoaded += buffer.byteLength;
+    return this.fbxLoader.parse(buffer, "");
+  }
+
   private async loadTexture(
     path: string,
     opts?: { anisotropy?: number; mipmaps?: boolean },
@@ -582,6 +717,14 @@ export class AssetManager {
     return found;
   }
 
+  getNpcAsset(key: NpcAssetKey): LoadedCharacterAsset | null {
+    return this.npcCache.get(key) ?? null;
+  }
+
+  getWildlifeAsset(species: WildlifeSpeciesKey): LoadedWildlifeAsset | null {
+    return this.wildlifeCache.get(species) ?? null;
+  }
+
   getQuestAsset(key: QuestAssetKey): LoadedQuestAsset | null {
     return this.questCache.get(key) ?? null;
   }
@@ -641,6 +784,11 @@ export class AssetManager {
       disposeGroup(entry.scene);
     }
     this.questCache.clear();
+
+    for (const scene of this.sanctuaryCache.values()) {
+      disposeGroup(scene);
+    }
+    this.sanctuaryCache.clear();
 
     for (const entry of this.npcCache.values()) {
       disposeGroup(entry.scene);

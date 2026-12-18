@@ -108,7 +108,11 @@ function getOverflowKeys(width: number) {
 
 export default function TaskBar() {
   const pathname = usePathname();
-  const isHiddenPath = pathname === "/admin" || pathname.startsWith("/admin/");
+  const isHiddenPath =
+    pathname === "/admin" ||
+    pathname.startsWith("/admin/") ||
+    pathname === "/kids-zone/play" ||
+    pathname.startsWith("/kids-zone/play/");
   const [menuOpen, setMenuOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);

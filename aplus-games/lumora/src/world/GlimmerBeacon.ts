@@ -23,7 +23,7 @@ export class GlimmerBeacon {
   private readonly wisps: THREE.Points;
   private readonly wispsMat: THREE.PointsMaterial;
   private readonly wispSeeds: Float32Array;
-  private readonly pulseLight: THREE.PointLight;
+  private desiredLightIntensity = 0;
 
   private readonly discoveryRadiusSq: number;
   private readonly interactRadiusSq: number;
@@ -127,11 +127,6 @@ export class GlimmerBeacon {
     });
     this.wisps = new THREE.Points(wispGeo, this.wispsMat);
     this.group.add(this.wisps);
-
-    // Optional soft point light (enabled on Medium/High/Ultra, OFF on Low)
-    this.pulseLight = new THREE.PointLight("#68dcff", 0, 8.5, 2.0);
-    this.pulseLight.position.set(0, 1.3, 0);
-    this.group.add(this.pulseLight);
   }
 
   setInspected(inspected: boolean): void {
@@ -147,8 +142,12 @@ export class GlimmerBeacon {
     this.lowQuality = profile.tier === "low";
     this.reducedMotion = profile.reducedMotion;
     this.wisps.visible = !this.lowQuality;
-    this.pulseLight.intensity =
+    this.desiredLightIntensity =
       profile.tier === "low" ? 0 : profile.tier === "medium" ? 0.9 : 1.5;
+  }
+
+  getDesiredLightIntensity(): number {
+    return this.group.visible ? this.desiredLightIntensity : 0;
   }
 
   getActiveParticleCount(): number {
@@ -212,7 +211,9 @@ export class GlimmerBeacon {
 
     if (!this.lowQuality) {
       const baseLight = this.inspected ? 1.05 : 1.35;
-      this.pulseLight.intensity = baseLight * (0.55 + breathe * 0.65 + extraBurst);
+      this.desiredLightIntensity = baseLight * (0.55 + breathe * 0.65 + extraBurst);
+    } else {
+      this.desiredLightIntensity = 0;
     }
 
     if (this.wisps.visible) {

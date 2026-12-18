@@ -9,8 +9,28 @@ interface SurfaceTriangle {
   area: number;
 }
 
-const MAX_GRASS_INSTANCES = 8400;
-const MAX_FLOWER_INSTANCES = 480;
+interface GrassChunk {
+  mesh: THREE.InstancedMesh;
+  totalCount: number;
+  activeCount: number;
+  center: THREE.Vector3;
+  radius: number;
+}
+
+const DEFAULT_MAX_GRASS_INSTANCES = 8400;
+const DEFAULT_MAX_FLOWER_INSTANCES = 480;
+
+export interface GrassSystemOptions {
+  maxGrass?: number;
+  maxFlowers?: number;
+  rootColor?: string;
+  tipColor?: string;
+  warmTipColor?: string;
+  flowerPalette?: string[];
+  flowerAmbient?: number;
+  /** Optional 0..1 ecological clustering bias (e.g. richer along road shoulders & yards). */
+  densityBias?: (x: number, z: number) => number;
+}
 
 /** Deterministic seeded PRNG so meadow grass & flower layouts are reproducible across loads. */
 function mulberry32(seed: number): () => number {
@@ -24,46 +44,55 @@ function mulberry32(seed: number): () => number {
 }
 
 /**
- * GPU-instanced procedural grass & wildflower renderer.
- * - Samples valid flat/gently sloped grassy island surfaces ONLY (never cliffs, bridges, or portals).
- * - Respects path, checkpoint, portal, and tree-trunk exclusion zones.
- * - Uses 1 draw call for all grass tufts and 1 draw call for all wildflowers.
- * - Continuous world-space GPU wind shader, distance fade/thinning, and High-tier player foot bending.
+ * Spatially Chunked GPU-Instanced Procedural Grass & Wildflower Renderer.
+ * - Samples valid flat/gently sloped grassy surfaces ONLY (never roads, cliffs, bridges, or water).
+ * - Partitions grass into 2x4 spatial chunks and flowers into 1x3 spatial zones with tight
+ *   world bounding spheres (`frustumCulled = true` + camera-distance culling) so offscreen &
+ *   out-of-range tufts submit ZERO vertices to the GPU!
+ * - Continuous world-space GPU wind shader, twilight color harmony, and High/Ultra player bend.
  */
 export class GrassSystem {
   readonly group = new THREE.Group();
 
-  private readonly grassMesh: THREE.InstancedMesh;
+  private readonly grassGeo: THREE.BufferGeometry;
   private readonly grassMaterial: THREE.ShaderMaterial;
-  private readonly flowerMesh: THREE.InstancedMesh;
+  private readonly flowerGeo: THREE.BufferGeometry;
   private readonly flowerMaterial: THREE.ShaderMaterial;
 
-  private readonly totalGrassBuilt: number;
-  private readonly totalFlowersBuilt: number;
+  private readonly grassChunks: GrassChunk[] = [];
+  private readonly flowerChunks: GrassChunk[] = [];
+
   private activeGrassCount = 0;
   private activeFlowerCount = 0;
+  private currentFadeEnd = 52;
+  private cullAccum = 1.0;
 
   constructor(
     grassSurfaces: THREE.Object3D[],
     exclusions: ExclusionZone[],
     sunDirection: [number, number, number],
+    options?: GrassSystemOptions,
   ) {
     this.group.name = "GrassSystem";
 
+    const maxGrass = options?.maxGrass ?? DEFAULT_MAX_GRASS_INSTANCES;
+    const maxFlowers = options?.maxFlowers ?? DEFAULT_MAX_FLOWER_INSTANCES;
+    const densityBias = options?.densityBias;
+
     const triangles = this.extractGrassTriangles(grassSurfaces);
     const rng = mulberry32(20261214);
-
     const sunDir = new THREE.Vector3(...sunDirection).normalize();
 
     // 1. Crossed 3-blade stylized grass tuft geometry (lightweight: 9 triangles per tuft)
-    const grassGeo = this.createGrassTuftGeometry();
+    this.grassGeo = this.createGrassTuftGeometry();
     this.grassMaterial = new THREE.ShaderMaterial({
       side: THREE.DoubleSide,
       uniforms: {
         uTime: { value: 0 },
         uSunDir: { value: sunDir.clone() },
-        uRootCol: { value: new THREE.Color("#1f5a22") },
-        uTipCol: { value: new THREE.Color("#7acc36") },
+        uRootCol: { value: new THREE.Color(options?.rootColor ?? "#1f5a22") },
+        uTipCol: { value: new THREE.Color(options?.tipColor ?? "#7acc36") },
+        uWarmTipCol: { value: new THREE.Color(options?.warmTipColor ?? "#a8c760") },
         uPlayerPos: { value: new THREE.Vector3(0, -100, 0) },
         uPlayerBend: { value: 0.0 },
         uFadeStart: { value: 26.0 },
@@ -113,7 +142,7 @@ export class GrassSystem {
           wp.z += crossWind * bendMask;
           wp.y -= abs(mainWind) * 0.16 * bendMask;
 
-          // Optional subtle player ankle bending on High quality
+          // Optional subtle player ankle bending on High/Ultra quality
           if (uPlayerBend > 0.5) {
             vec3 toBlade = wp.xyz - uPlayerPos;
             float dy = abs(toBlade.y);
@@ -136,6 +165,7 @@ export class GrassSystem {
         uniform vec3 uSunDir;
         uniform vec3 uRootCol;
         uniform vec3 uTipCol;
+        uniform vec3 uWarmTipCol;
         uniform vec3 uFogColor;
         uniform float uFogNear;
         uniform float uFogFar;
@@ -149,18 +179,16 @@ export class GrassSystem {
         void main() {
           if (vDistFade < 0.03) discard;
 
-          // Rich linear-space emerald roots blending to warm sunlit meadow-green tips
           vec3 rootCol = uRootCol * vTint;
-          vec3 tipCol = uTipCol * vTint;
-          vec3 col = mix(rootCol, tipCol, smoothstep(0.05, 0.95, vHeight));
+          vec3 tipCol = mix(uTipCol, uWarmTipCol, smoothstep(0.58, 1.0, vHeight) * 0.38) * vTint;
+          vec3 col = mix(rootCol, tipCol, smoothstep(0.06, 0.96, vHeight));
 
-          // Stylized wrap sunlight + soft sky bounce
           float ndotl = dot(normalize(vWorldNormal), normalize(uSunDir)) * 0.5 + 0.5;
-          float lighting = mix(0.62, 1.08, ndotl) * mix(0.68, 1.05, vHeight);
+          float lighting = mix(0.60, 1.06, ndotl) * mix(0.48, 1.06, smoothstep(0.0, 0.85, vHeight));
           col *= lighting;
 
           float fogFactor = smoothstep(uFogNear, uFogFar, vFogDepth);
-          col = mix(col, uFogColor, fogFactor * 0.85);
+          col = mix(col, uFogColor, fogFactor * 0.88);
 
           gl_FragColor = vec4(col, 1.0);
           #include <tonemapping_fragment>
@@ -169,14 +197,15 @@ export class GrassSystem {
       `,
     });
 
-    // 2. Stylized wildflower blossom clusters (1 draw call)
-    const flowerGeo = this.createFlowerGeometry();
+    // 2. Stylized wildflower blossom clusters
+    this.flowerGeo = this.createFlowerGeometry();
     this.flowerMaterial = new THREE.ShaderMaterial({
       side: THREE.DoubleSide,
       uniforms: {
         uTime: { value: 0 },
         uFadeStart: { value: 24.0 },
         uFadeEnd: { value: 46.0 },
+        uFlowerAmbient: { value: options?.flowerAmbient ?? 0.92 },
         uFogColor: { value: new THREE.Color("#bcecff") },
         uFogNear: { value: 46.0 },
         uFogFar: { value: 145.0 },
@@ -216,6 +245,7 @@ export class GrassSystem {
         }
       `,
       fragmentShader: `
+        uniform float uFlowerAmbient;
         uniform vec3 uFogColor;
         uniform float uFogNear;
         uniform float uFogFar;
@@ -227,10 +257,10 @@ export class GrassSystem {
 
         void main() {
           if (vDistFade < 0.04) discard;
-          vec3 stemCol = vec3(0.045, 0.22, 0.04);
-          vec3 col = mix(stemCol, vPetalColor, vIsPetal);
+          vec3 stemCol = vec3(0.03, 0.14, 0.05);
+          vec3 col = mix(stemCol, vPetalColor * uFlowerAmbient, vIsPetal);
           float fogFactor = smoothstep(uFogNear, uFogFar, vFogDepth);
-          col = mix(col, uFogColor, fogFactor * 0.85);
+          col = mix(col, uFogColor, fogFactor * 0.88);
           gl_FragColor = vec4(col, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -238,14 +268,22 @@ export class GrassSystem {
       `,
     });
 
-    const grassMatrices: THREE.Matrix4[] = [];
-    const grassTints: number[] = [];
-    const flowerMatrices: THREE.Matrix4[] = [];
-    const flowerColors: number[] = [];
+    interface PlacedGrass {
+      mat: THREE.Matrix4;
+      pos: THREE.Vector3;
+      tint: [number, number, number];
+    }
+    interface PlacedFlower {
+      mat: THREE.Matrix4;
+      pos: THREE.Vector3;
+      col: [number, number, number];
+    }
+
+    const grassItems: PlacedGrass[] = [];
+    const flowerItems: PlacedFlower[] = [];
 
     const totalArea = triangles.reduce((sum, t) => sum + t.area, 0);
     if (triangles.length > 0 && totalArea > 0) {
-      // Build cumulative area table for uniform surface sampling
       const cdf = new Float32Array(triangles.length);
       let running = 0;
       for (let i = 0; i < triangles.length; i++) {
@@ -271,7 +309,6 @@ export class GrassSystem {
       };
 
       const sampleTriPoint = (tri: SurfaceTriangle, out: THREE.Vector3) => {
-        // Inset slightly (0.08..0.92 barycentric) so grass stays cleanly off cliff outer lips
         let r1 = rng();
         let r2 = rng();
         if (r1 + r2 > 1) {
@@ -288,101 +325,166 @@ export class GrassSystem {
         );
       };
 
-      // Populate grass instances
+      // Populate grass instances with ecological road-edge & meadow clustering
       let attempts = 0;
-      const maxAttempts = MAX_GRASS_INSTANCES * 5;
-      while (grassMatrices.length < MAX_GRASS_INSTANCES && attempts < maxAttempts) {
+      const maxAttempts = maxGrass * 6;
+      while (grassItems.length < maxGrass && attempts < maxAttempts) {
         attempts += 1;
         const tri = pickTriangle();
         sampleTriPoint(tri, samplePoint);
         if (this.isExcluded(samplePoint.x, samplePoint.z, exclusions)) continue;
 
-        // Organic clumping density modulation via pseudo-noise
         const clump =
-          Math.sin(samplePoint.x * 0.9 + 1.2) * Math.cos(samplePoint.z * 0.85 - 0.7) * 0.5 + 0.5;
-        if (rng() > 0.38 + clump * 0.62) continue;
+          Math.sin(samplePoint.x * 0.85 + 1.2) * Math.cos(samplePoint.z * 0.8 - 0.7) * 0.5 + 0.5;
+        const regionBias = densityBias ? densityBias(samplePoint.x, samplePoint.z) : 1.0;
+        if (rng() > (0.34 + clump * 0.66) * regionBias) continue;
 
         const yaw = rng() * Math.PI * 2;
-        const hScale = 0.65 + rng() * 0.78 + clump * 0.2;
-        const wScale = 0.78 + rng() * 0.52;
+        const hScale = 0.62 + rng() * 0.84 + clump * 0.24;
+        const wScale = 0.88 + rng() * 0.62;
         quat.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, yaw);
         scale.set(wScale, hScale, wScale);
-        // Slightly seat base -0.015m into grass so blades never float on faceted edges
         samplePoint.y -= 0.015;
         mat.compose(samplePoint, quat, scale);
-        grassMatrices.push(mat.clone());
 
-        // Subtle warm/lush tint variation
         const warmth = rng();
-        grassTints.push(
-          0.88 + warmth * 0.24,
-          0.92 + rng() * 0.16,
-          0.82 + (1 - warmth) * 0.22,
-        );
+        grassItems.push({
+          mat: mat.clone(),
+          pos: samplePoint.clone(),
+          tint: [0.86 + warmth * 0.26, 0.9 + rng() * 0.18, 0.82 + (1 - warmth) * 0.22],
+        });
       }
 
-      // Populate colorful fantasy wildflower clusters (converted from sRGB to Linear for OutputPass!)
-      const paletteHex = ["#ffdc36", "#3bc8ff", "#ff6699", "#b87dff", "#fff2cc"];
+      // Populate natural clustered wildflower patches along road edges & meadows
+      const paletteHex = options?.flowerPalette ?? [
+        "#ffdc36",
+        "#3bc8ff",
+        "#ff6699",
+        "#b87dff",
+        "#fff2cc",
+      ];
       const palette = paletteHex.map((h) => new THREE.Color(h));
       let fAttempts = 0;
-      const maxFAttempts = MAX_FLOWER_INSTANCES * 6;
-      while (flowerMatrices.length < MAX_FLOWER_INSTANCES && fAttempts < maxFAttempts) {
+      const maxFAttempts = maxFlowers * 7;
+      while (flowerItems.length < maxFlowers && fAttempts < maxFAttempts) {
         fAttempts += 1;
         const tri = pickTriangle();
         sampleTriPoint(tri, samplePoint);
         if (this.isExcluded(samplePoint.x, samplePoint.z, exclusions)) continue;
-
-        const yaw = rng() * Math.PI * 2;
-        const s = 0.78 + rng() * 0.62;
-        quat.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, yaw);
-        scale.set(s, s, s);
-        samplePoint.y -= 0.01;
-        mat.compose(samplePoint, quat, scale);
-        flowerMatrices.push(mat.clone());
+        const regionBias = densityBias ? densityBias(samplePoint.x, samplePoint.z) : 1.0;
+        if (rng() > regionBias) continue;
 
         const col = palette[Math.floor(rng() * palette.length)];
-        flowerColors.push(col.r, col.g, col.b);
+        const clusterSize = Math.min(3, maxFlowers - flowerItems.length);
+        for (let c = 0; c < clusterSize; c++) {
+          const ang = rng() * Math.PI * 2;
+          const r = c === 0 ? 0 : 0.16 + rng() * 0.34;
+          const fx = samplePoint.x + Math.cos(ang) * r;
+          const fz = samplePoint.z + Math.sin(ang) * r;
+          if (c > 0 && this.isExcluded(fx, fz, exclusions)) continue;
+
+          const yaw = rng() * Math.PI * 2;
+          const s = 0.72 + rng() * 0.56;
+          quat.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, yaw);
+          scale.set(s, s, s);
+          const pos = new THREE.Vector3(fx, samplePoint.y - 0.01, fz);
+          mat.compose(pos, quat, scale);
+          flowerItems.push({ mat: mat.clone(), pos, col: [col.r, col.g, col.b] });
+        }
       }
     }
 
-    this.totalGrassBuilt = grassMatrices.length;
-    this.totalFlowersBuilt = flowerMatrices.length;
+    // Build spatially chunked Grass meshes (2 X columns x 4 Z bands) with exact bounding spheres!
+    this.buildSpatialChunks(grassItems, 2, 4, (items) => {
+      const geo = this.grassGeo.clone();
+      const tints = new Float32Array(items.length * 3);
+      for (let i = 0; i < items.length; i++) {
+        tints[i * 3] = items[i].tint[0];
+        tints[i * 3 + 1] = items[i].tint[1];
+        tints[i * 3 + 2] = items[i].tint[2];
+      }
+      geo.setAttribute("instanceTint", new THREE.InstancedBufferAttribute(tints, 3));
+      const mesh = new THREE.InstancedMesh(geo, this.grassMaterial, items.length);
+      for (let i = 0; i < items.length; i++) mesh.setMatrixAt(i, items[i].mat);
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.castShadow = false;
+      mesh.receiveShadow = false;
+      return mesh;
+    }, this.grassChunks);
 
-    grassGeo.setAttribute(
-      "instanceTint",
-      new THREE.InstancedBufferAttribute(new Float32Array(grassTints), 3),
-    );
-    this.grassMesh = new THREE.InstancedMesh(
-      grassGeo,
-      this.grassMaterial,
-      Math.max(1, this.totalGrassBuilt),
-    );
-    for (let i = 0; i < this.totalGrassBuilt; i++) {
-      this.grassMesh.setMatrixAt(i, grassMatrices[i]);
+    // Build spatially chunked Flower meshes (1 X column x 3 Z bands) with exact bounding spheres!
+    this.buildSpatialChunks(flowerItems, 1, 3, (items) => {
+      const geo = this.flowerGeo.clone();
+      const cols = new Float32Array(items.length * 3);
+      for (let i = 0; i < items.length; i++) {
+        cols[i * 3] = items[i].col[0];
+        cols[i * 3 + 1] = items[i].col[1];
+        cols[i * 3 + 2] = items[i].col[2];
+      }
+      geo.setAttribute("instancePetalColor", new THREE.InstancedBufferAttribute(cols, 3));
+      const mesh = new THREE.InstancedMesh(geo, this.flowerMaterial, items.length);
+      for (let i = 0; i < items.length; i++) mesh.setMatrixAt(i, items[i].mat);
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.castShadow = false;
+      mesh.receiveShadow = false;
+      return mesh;
+    }, this.flowerChunks);
+  }
+
+  private buildSpatialChunks<T extends { pos: THREE.Vector3 }>(
+    items: T[],
+    colsX: number,
+    rowsZ: number,
+    makeMesh: (bucket: T[]) => THREE.InstancedMesh,
+    outChunks: GrassChunk[],
+  ): void {
+    if (items.length === 0) return;
+
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minZ = Infinity;
+    let maxZ = -Infinity;
+    for (let i = 0; i < items.length; i++) {
+      const p = items[i].pos;
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      if (p.z < minZ) minZ = p.z;
+      if (p.z > maxZ) maxZ = p.z;
     }
-    this.grassMesh.instanceMatrix.needsUpdate = true;
-    this.grassMesh.castShadow = false;
-    this.grassMesh.receiveShadow = false;
-    this.grassMesh.frustumCulled = false;
+    const spanX = Math.max(1, maxX - minX);
+    const spanZ = Math.max(1, maxZ - minZ);
+    const buckets: T[][] = Array.from({ length: colsX * rowsZ }, () => []);
 
-    flowerGeo.setAttribute(
-      "instancePetalColor",
-      new THREE.InstancedBufferAttribute(new Float32Array(flowerColors), 3),
-    );
-    this.flowerMesh = new THREE.InstancedMesh(
-      flowerGeo,
-      this.flowerMaterial,
-      Math.max(1, this.totalFlowersBuilt),
-    );
-    for (let i = 0; i < this.totalFlowersBuilt; i++) {
-      this.flowerMesh.setMatrixAt(i, flowerMatrices[i]);
+    for (let i = 0; i < items.length; i++) {
+      const p = items[i].pos;
+      const cx = Math.min(colsX - 1, Math.floor(((p.x - minX) / spanX) * colsX));
+      const cz = Math.min(rowsZ - 1, Math.floor(((p.z - minZ) / spanZ) * rowsZ));
+      buckets[cz * colsX + cx].push(items[i]);
     }
-    this.flowerMesh.instanceMatrix.needsUpdate = true;
-    this.flowerMesh.castShadow = false;
-    this.flowerMesh.receiveShadow = false;
-    this.flowerMesh.frustumCulled = false;
 
-    this.group.add(this.grassMesh, this.flowerMesh);
+    const box = new THREE.Box3();
+    for (const bucket of buckets) {
+      if (bucket.length === 0) continue;
+      box.makeEmpty();
+      for (let i = 0; i < bucket.length; i++) box.expandByPoint(bucket[i].pos);
+      box.min.y -= 0.2;
+      box.max.y += 0.85;
+      const sphere = new THREE.Sphere();
+      box.getBoundingSphere(sphere);
+
+      const mesh = makeMesh(bucket);
+      mesh.boundingSphere = sphere.clone();
+      mesh.boundingBox = box.clone();
+      mesh.frustumCulled = true;
+      this.group.add(mesh);
+      outChunks.push({
+        mesh,
+        totalCount: bucket.length,
+        activeCount: bucket.length,
+        center: sphere.center.clone(),
+        radius: sphere.radius,
+      });
+    }
   }
 
   private extractGrassTriangles(surfaces: THREE.Object3D[]): SurfaceTriangle[] {
@@ -420,7 +522,6 @@ export class GrassSystem {
           if (doubleArea < 1e-4) continue;
           normal.divideScalar(doubleArea);
 
-          // Strictly upward-facing grassy island crowns only!
           if (normal.y < 0.84) continue;
 
           out.push({
@@ -455,7 +556,6 @@ export class GrassSystem {
     const uvs: number[] = [];
 
     const blades: [number, number, number, number, number][] = [
-      // [angleRad, offsetX, offsetZ, width, height]
       [0.0, 0.0, 0.0, 0.075, 0.34],
       [2.05, 0.04, -0.025, 0.068, 0.29],
       [4.15, -0.035, 0.03, 0.065, 0.26],
@@ -467,20 +567,16 @@ export class GrassSystem {
       const hw = w * 0.5;
       const lean = 0.045;
 
-      // Bottom quad (0 -> 0.55 height)
       const p0 = [ox - ca * hw, 0, oz - sa * hw];
       const p1 = [ox + ca * hw, 0, oz + sa * hw];
       const m0 = [ox - ca * hw * 0.55 + sa * lean * 0.4, h * 0.55, oz - sa * hw * 0.55 - ca * lean * 0.4];
       const m1 = [ox + ca * hw * 0.55 + sa * lean * 0.4, h * 0.55, oz + sa * hw * 0.55 - ca * lean * 0.4];
       const tip = [ox + sa * lean, h, oz - ca * lean];
 
-      // Tri 1: p0, p1, m1
       positions.push(...p0, ...p1, ...m1);
       uvs.push(0, 0, 1, 0, 1, 0.55);
-      // Tri 2: p0, m1, m0
       positions.push(...p0, ...m1, ...m0);
       uvs.push(0, 0, 1, 0.55, 0, 0.55);
-      // Tri 3: m0, m1, tip
       positions.push(...m0, ...m1, ...tip);
       uvs.push(0, 0.55, 1, 0.55, 0.5, 1.0);
     }
@@ -494,7 +590,7 @@ export class GrassSystem {
   /** Creates a cute stylized 2-blossom wildflower cluster (stem + crossed petals). */
   private createFlowerGeometry(): THREE.BufferGeometry {
     const positions: number[] = [];
-    const uvs: number[] = []; // uv.x = 0 for stem, 1 for petals
+    const uvs: number[] = [];
 
     const stems: [number, number, number][] = [
       [0, 0, 0.25],
@@ -502,7 +598,6 @@ export class GrassSystem {
     ];
 
     for (const [ox, oz, h] of stems) {
-      // Thin vertical stem
       const sw = 0.016;
       positions.push(
         ox - sw, 0, oz, ox + sw, 0, oz, ox, h, oz,
@@ -510,7 +605,6 @@ export class GrassSystem {
       );
       uvs.push(0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1);
 
-      // 4 radiating blossom petals angled slightly upward like a daisy/buttercup
       const petalLen = 0.068;
       const petalW = 0.036;
       for (let p = 0; p < 4; p++) {
@@ -541,19 +635,24 @@ export class GrassSystem {
   }
 
   applyQuality(profile: QualityProfile, fogColor: string, fogNear: number, fogFar: number): void {
-    this.activeGrassCount = Math.min(
-      this.totalGrassBuilt,
-      Math.floor(this.totalGrassBuilt * profile.grassDensity),
-    );
-    this.activeFlowerCount = Math.min(
-      this.totalFlowersBuilt,
-      Math.floor(this.totalFlowersBuilt * profile.flowerDensity),
-    );
-
-    this.grassMesh.count = this.activeGrassCount;
-    this.grassMesh.visible = this.activeGrassCount > 0;
-    this.flowerMesh.count = this.activeFlowerCount;
-    this.flowerMesh.visible = this.activeFlowerCount > 0;
+    let totalG = 0;
+    for (const ch of this.grassChunks) {
+      ch.activeCount = Math.min(ch.totalCount, Math.floor(ch.totalCount * profile.grassDensity));
+      ch.mesh.count = ch.activeCount;
+      ch.mesh.visible = ch.activeCount > 0;
+      totalG += ch.activeCount;
+    }
+    let totalF = 0;
+    for (const ch of this.flowerChunks) {
+      ch.activeCount = Math.min(ch.totalCount, Math.floor(ch.totalCount * profile.flowerDensity));
+      ch.mesh.count = ch.activeCount;
+      ch.mesh.visible = ch.activeCount > 0;
+      totalF += ch.activeCount;
+    }
+    this.activeGrassCount = totalG;
+    this.activeFlowerCount = totalF;
+    this.currentFadeEnd = profile.grassFadeEnd;
+    this.cullAccum = 1.0;
 
     this.grassMaterial.uniforms.uPlayerBend.value =
       profile.grassPlayerBend && !profile.reducedMotion ? 1.0 : 0.0;
@@ -570,17 +669,25 @@ export class GrassSystem {
     this.flowerMaterial.uniforms.uFogFar.value = profile.fogEnabled ? fogFar * profile.fogScale : 10000;
   }
 
-  /** Tunes grass root/tip palette for misty dawn Willowbrook vs bright Skyway. */
-  setPalette(rootHex: string, tipHex: string): void {
+  /** Tunes grass root/tip palette for misty twilight Willowbrook vs bright Skyway. */
+  setPalette(rootHex: string, tipHex: string, warmTipHex?: string): void {
     this.grassMaterial.uniforms.uRootCol.value.set(rootHex);
     this.grassMaterial.uniforms.uTipCol.value.set(tipHex);
+    if (warmTipHex) {
+      this.grassMaterial.uniforms.uWarmTipCol.value.set(warmTipHex);
+    }
   }
 
   getActiveCounts(): { grass: number; flowers: number } {
     return { grass: this.activeGrassCount, flowers: this.activeFlowerCount };
   }
 
-  update(dt: number, playerFeetPos: THREE.Vector3, reducedMotion = false): void {
+  update(
+    dt: number,
+    playerFeetPos: THREE.Vector3,
+    reducedMotion = false,
+    cameraPos?: THREE.Vector3,
+  ): void {
     const timeStep = reducedMotion ? dt * 0.15 : dt;
     this.grassMaterial.uniforms.uTime.value += timeStep;
     this.flowerMaterial.uniforms.uTime.value += timeStep;
@@ -589,12 +696,43 @@ export class GrassSystem {
       playerFeetPos.y + 0.25,
       playerFeetPos.z,
     );
+
+    // Distance-cull out-of-range spatial chunks (zero GPU vertex submission beyond grassFadeEnd!)
+    const refPos = cameraPos ?? playerFeetPos;
+    this.cullAccum += dt;
+    if (this.cullAccum >= 0.12) {
+      this.cullAccum = 0;
+      const gPad = this.currentFadeEnd + 3.0;
+      for (let i = 0; i < this.grassChunks.length; i++) {
+        const ch = this.grassChunks[i];
+        if (ch.activeCount <= 0) {
+          ch.mesh.visible = false;
+          continue;
+        }
+        const maxD = ch.radius + gPad;
+        ch.mesh.visible = ch.center.distanceToSquared(refPos) <= maxD * maxD;
+      }
+      const fPad = this.currentFadeEnd * 0.88 + 3.0;
+      for (let i = 0; i < this.flowerChunks.length; i++) {
+        const ch = this.flowerChunks[i];
+        if (ch.activeCount <= 0) {
+          ch.mesh.visible = false;
+          continue;
+        }
+        const maxD = ch.radius + fPad;
+        ch.mesh.visible = ch.center.distanceToSquared(refPos) <= maxD * maxD;
+      }
+    }
   }
 
   dispose(): void {
-    this.grassMesh.geometry.dispose();
+    for (const ch of this.grassChunks) ch.mesh.geometry.dispose();
+    for (const ch of this.flowerChunks) ch.mesh.geometry.dispose();
+    this.grassChunks.length = 0;
+    this.flowerChunks.length = 0;
+    this.grassGeo.dispose();
     this.grassMaterial.dispose();
-    this.flowerMesh.geometry.dispose();
+    this.flowerGeo.dispose();
     this.flowerMaterial.dispose();
   }
 }

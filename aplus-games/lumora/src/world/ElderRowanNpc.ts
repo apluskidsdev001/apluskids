@@ -182,21 +182,28 @@ export class ElderRowanNpc {
     this.loadRowanAsync();
   }
 
+  private mountRowanModel(loaded: { scene: THREE.Group; animations: THREE.AnimationClip[] }): void {
+    if (this.disposed || this.rowanModel) return;
+    const clone = cloneSkinned(loaded.scene);
+    clone.scale.setScalar(1.0);
+    this.mixer = new THREE.AnimationMixer(clone);
+    for (const clip of loaded.animations) {
+      this.actions.set(clip.name, this.mixer.clipAction(clip));
+    }
+    this.rowanModel = clone;
+    this.rowanRoot.add(clone);
+    this.playClip(this.currentClip, 0);
+  }
+
   private loadRowanAsync(): void {
+    const cached = this.assets.getNpcAsset("Elder_Rowan");
+    if (cached) {
+      this.mountRowanModel(cached);
+      return;
+    }
     void this.assets
       .ensureNpc("Elder_Rowan")
-      .then((loaded) => {
-        if (this.disposed) return;
-        const clone = cloneSkinned(loaded.scene);
-        clone.scale.setScalar(1.0);
-        this.mixer = new THREE.AnimationMixer(clone);
-        for (const clip of loaded.animations) {
-          this.actions.set(clip.name, this.mixer.clipAction(clip));
-        }
-        this.rowanModel = clone;
-        this.rowanRoot.add(clone);
-        this.playClip(this.currentClip, 0);
-      })
+      .then((loaded) => this.mountRowanModel(loaded))
       .catch(() => {
         // Non-fatal fallback
       });
@@ -206,6 +213,14 @@ export class ElderRowanNpc {
     this.lanternTableSlot.visible = lumiAwakened;
     if (lumiAwakened && !this.lanternMounted) {
       this.lanternMounted = true;
+      const cached = this.assets.getQuestAsset("Ancient_Magical_Lantern");
+      if (cached) {
+        const clone = cached.scene.clone(true);
+        clone.scale.setScalar(0.85);
+        clone.rotation.y = -0.6;
+        this.lanternTableSlot.add(clone);
+        return;
+      }
       void this.assets
         .ensureQuestAsset("Ancient_Magical_Lantern")
         .then((loaded) => {
@@ -267,12 +282,13 @@ export class ElderRowanNpc {
     interactKeyLabel: string,
     onInteractRowan: () => void,
     onInteractMap: () => void,
+    wantMorningTalk = false,
   ): InteractionPrompt | null {
     this.elapsed += this.reducedMotion ? dt * 0.2 : dt;
     this.syncLanternOnTable(lumiAwakened);
 
     // Highlight rings softly show next story step
-    const wantRowanRing = lumiAwakened && !rowanSpoken;
+    const wantRowanRing = wantMorningTalk || (lumiAwakened && !rowanSpoken);
     this.rowanHighlightRing.visible = wantRowanRing;
     if (wantRowanRing) {
       this.rowanHighlightMat.opacity = 0.36 + Math.sin(this.elapsed * 2.4) * 0.14;
